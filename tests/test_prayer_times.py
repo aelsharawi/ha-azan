@@ -16,11 +16,13 @@ CASES = json.loads((Path(__file__).parent / "fixtures" / "reference_times.json")
     "case", CASES,
     ids=[f"{c['city']}-{c['method']}-{c['school']}-{c['high_lat']}-{c['date']}" for c in CASES],
 )
-def test_reference_times(prayer_times, case):
+def test_reference_times(prayer_times, hijri, case):
     tz = ZoneInfo(case["tz"])
+    day = date.fromisoformat(case["date"])
     result = prayer_times.compute_times(
-        date.fromisoformat(case["date"]), case["lat"], case["lon"], tz,
+        day, case["lat"], case["lon"], tz,
         case["method"], case["school"], case["high_lat"],
+        ramadan=case["method"] == "makkah" and hijri.is_ramadan(day),
     )
     for key, expected in case["times"].items():
         hours, minutes = map(int, expected.split(":"))
@@ -28,6 +30,18 @@ def test_reference_times(prayer_times, case):
         delta = (actual.hour * 60 + actual.minute - hours * 60 - minutes + 720) % 1440 - 720
         assert abs(delta) <= 1, f"{key}: {actual:%H:%M} != {expected} ({delta:+d}m)"
         assert actual.tzinfo is tz and not actual.second and not actual.microsecond
+
+
+@pytest.mark.parametrize(
+    ("method", "ramadan", "minutes"),
+    [("makkah", True, 120), ("makkah", False, 90), ("qatar", True, 90)],
+)
+def test_isha_interval(prayer_times, method, ramadan, minutes):
+    times = prayer_times.compute_times(
+        date(2026, 2, 18), 21.4225, 39.8262, ZoneInfo("Asia/Riyadh"),
+        method=method, ramadan=ramadan,
+    )
+    assert times["isha"] - times["maghrib"] == timedelta(minutes=minutes)
 
 
 def test_offsets_elevation_and_next_prayer(prayer_times):

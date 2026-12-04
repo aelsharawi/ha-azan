@@ -15,10 +15,13 @@ play:
       example: azan
       selector:
         select:
+          translation_key: recording_kind
           options:
             - azan
             - reminder
             - dua
+            - ramadan_dua
+            - suhoor
     target:
       selector:
         entity:

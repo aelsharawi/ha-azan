@@ -1,3 +1,4 @@
 pytest
 pytest-asyncio
 pytest-homeassistant-custom-component
+hijridate==2.6.0

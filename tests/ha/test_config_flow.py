@@ -76,9 +76,23 @@ async def test_options_detect_alexa(hass):
     assert form["step_id"] == "speaker"
     form = await options.async_configure(form["flow_id"], {"volume_override": 0.4})
     assert form["step_id"] == "timing"
-    result = await options.async_configure(form["flow_id"], {"fajr_reminder_minutes": 0})
+    form = await options.async_configure(form["flow_id"], {"fajr_reminder_minutes": 0})
+    assert form["step_id"] == "ramadan"
+    form = await options.async_configure(form["flow_id"], {"ramadan_iftar_source": "../iftar.mp3"})
+    assert form["errors"] == {"ramadan_iftar_source": "invalid_source"}
+    ramadan = {
+        "ramadan_enabled": False,
+        "hijri_adjustment": -1,
+        "ramadan_suhoor_source": "/local/suhoor-dua.mp3",
+        "ramadan_iftar_source": "https://recording.example.test/iftar.mp3",
+        "ramadan_suhoor_reminder_minutes": 30,
+        "ramadan_suhoor_reminder_source": "suhoor-reminder.mp3",
+    }
+    result = await options.async_configure(form["flow_id"], ramadan)
     assert result["type"] == FlowResultType.CREATE_ENTRY
     assert result["data"]["speakers"] == [
         {"entity_id": echo.entity_id, "type": "alexa", "volume_override": 0.4},
     ]
     assert result["data"]["fajr_azan_source"] == "/local/fajr.mp3"
+    assert result["data"]["fajr_reminder_minutes"] == 0
+    assert {key: entry.options[key] for key in ramadan} == ramadan

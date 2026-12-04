@@ -22,13 +22,14 @@ class Method:
     maghrib_angle: float | None = None
     maghrib_minutes: int = 0
     tune: dict[str, int] = field(default_factory=dict)
+    ramadan_isha_minutes: int | None = None
 
 
 METHODS: dict[str, Method] = {
     "mwl": Method("Muslim World League", 18, 17, None),
     "isna": Method("Islamic Society of North America", 15, 15, None),
     "egypt": Method("Egyptian General Authority of Survey", 19.5, 17.5, None),
-    "makkah": Method("Umm al-Qura University, Makkah", 18.5, None, 90),
+    "makkah": Method("Umm al-Qura University, Makkah", 18.5, None, 90, ramadan_isha_minutes=120),
     "karachi": Method("University of Islamic Sciences, Karachi", 18, 18, None),
     "tehran": Method("Institute of Geophysics, University of Tehran", 17.7, 14, None, 4.5),
     "jafari": Method("Shia Ithna-Ashari, Jafari", 16, 14, None, 4),
@@ -100,7 +101,7 @@ def _limit_twilight(
 def compute_times(
     date: date, lat: float, lon: float, tz: tzinfo, method: str | Method = "mwl",
     school: str = "shafi", high_lat: str = "none", offsets: dict[str, int] | None = None,
-    elevation: float = 0,
+    elevation: float = 0, ramadan: bool = False,
 ) -> dict[str, datetime]:
     """Return rounded prayer times; omit solar events with no solution for the date."""
     convention = METHODS[method] if isinstance(method, str) else method
@@ -130,8 +131,11 @@ def compute_times(
         maghrib = sunset + convention.maghrib_minutes / 60
 
     isha = None
-    if convention.isha_minutes is not None and maghrib is not None:
-        isha = maghrib + convention.isha_minutes / 60
+    isha_minutes = convention.isha_minutes
+    if ramadan and convention.ramadan_isha_minutes is not None:
+        isha_minutes = convention.ramadan_isha_minutes
+    if isha_minutes is not None and maghrib is not None:
+        isha = maghrib + isha_minutes / 60
     elif convention.isha_angle is not None:
         angle = convention.isha_angle
         isha = _at_angle(julian + 18 / 24, latitude, angle)

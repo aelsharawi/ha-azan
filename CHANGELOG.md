@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- Added the Hijri date sensor and Ramadan binary sensor with a local moon-sighting adjustment.
+- Added optional suhoor and iftar duas before the Fajr and Maghrib azans and a separate suhoor wake-up reminder.
+- Updated the Makkah method to calculate Isha 120 minutes after Maghrib during Ramadan.
+
 ## 0.1.0
 
 - Added offline prayer calculations with 23 method choices, including custom angles, and timestamp sensors for each prayer, sunrise, and the next prayer.

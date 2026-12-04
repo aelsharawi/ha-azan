@@ -24,15 +24,16 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import recovery
+from . import hijri, recovery
 from .audio import Part
 from .const import (
-    CLIP_KINDS,
     DEFAULT_VOLUME,
     DEFAULT_WAIT_SECONDS,
     DOMAIN,
     EVENT_AZAN,
     EVENT_SPEAKER_UNAVAILABLE,
+    PRAYER_CLIP_KINDS,
+    RAMADAN_SOURCE_KEYS,
     RECOVERY_DELAY_SECONDS,
     ClipKind,
     Speaker,
@@ -43,6 +44,7 @@ from .prayer_times import PRAYERS, Method, compute_times, next_prayer
 from .schedule import DEFAULT_REMINDER_MINUTES, Event, PrayerSettings, build_events, due_events
 
 _LOGGER = logging.getLogger(__name__)
+_REMINDER_KINDS = ("reminder", "suhoor")
 
 
 @dataclass
@@ -81,6 +83,9 @@ class AzanCoordinator:
         self.signal = f"{DOMAIN}_{entry.entry_id}_times"
         self.today: dict[str, datetime] = {}
         self.tomorrow: dict[str, datetime] = {}
+        self.hijri_date: hijri.HijriDate | None = None
+        self.hijri_adjustment = int(self.options.get("hijri_adjustment", 0))
+        self.ramadan_enabled = self.options.get("ramadan_enabled", True)
         self.next: tuple[str, datetime] | None = None
         self.tz: ZoneInfo
         self._date: date
@@ -131,9 +136,14 @@ class AzanCoordinator:
         if any(speaker["type"] == "alexa" for speaker in self.speakers):
             sources = {
                 f"{prayer}_{kind}": (source, self._lead_in(kind))
-                for prayer in PRAYERS for kind in CLIP_KINDS
+                for prayer in PRAYERS for kind in PRAYER_CLIP_KINDS
                 if (source := self.options.get(source_key(prayer, kind)))
             }
+            sources.update({
+                key: (source, self._lead_in(kind))
+                for (_, kind), key in RAMADAN_SOURCE_KEYS.items()
+                if (source := self.options.get(key))
+            })
             if (pending := self._state["pending_dua"]) and pending.get("dua"):
                 sources["pending_dua"] = (pending["dua"], 0)
             self._prep = self._background(
@@ -161,6 +171,10 @@ class AzanCoordinator:
 
     def _compute(self, now: datetime) -> None:
         self._date = now.astimezone(self.tz).date()
+        try:
+            self.hijri_date = hijri.to_hijri(self._date, self.hijri_adjustment)
+        except ValueError:
+            self.hijri_date = None
         data = self.entry.data
         method = data["method"]
         if method == "custom":
@@ -170,24 +184,37 @@ class AzanCoordinator:
             method=method, school=data["school"], high_lat=data["high_lat"],
             offsets={prayer: int(self.options.get(f"{prayer}_offset", 0)) for prayer in PRAYERS},
         )
-        self._yesterday = calculate(self._date - timedelta(days=1))
-        self.today = calculate(self._date)
-        self.tomorrow = calculate(self._date + timedelta(days=1))
+        yesterday = self._date - timedelta(days=1)
+        tomorrow = self._date + timedelta(days=1)
+        self._yesterday = calculate(yesterday, ramadan=self._is_ramadan(yesterday))
+        self.today = calculate(self._date, ramadan=self._is_ramadan(self._date))
+        self.tomorrow = calculate(tomorrow, ramadan=self._is_ramadan(tomorrow))
         self._update_next(now)
+
+    def _is_ramadan(self, day: date) -> bool:
+        try:
+            return hijri.is_ramadan(day, self.hijri_adjustment)
+        except ValueError:
+            # Keep prayer calculations and playback available beyond the calendar data.
+            return False
 
     def _update_next(self, now: datetime) -> None:
         self.next = min(
-            (result for times in self._days if (result := next_prayer(times, now))),
+            (result for _, times in self._days if (result := next_prayer(times, now))),
             key=lambda result: result[1].timestamp(), default=None,
         )
 
     @property
-    def _days(self) -> tuple[dict[str, datetime], ...]:
-        return self._yesterday, self.today, self.tomorrow
+    def _days(self) -> tuple[tuple[date, dict[str, datetime]], ...]:
+        return (
+            (self._date - timedelta(days=1), self._yesterday),
+            (self._date, self.today),
+            (self._date + timedelta(days=1), self.tomorrow),
+        )
 
     @property
     def _timing(self) -> dict[str, PrayerSettings]:
-        return {
+        timing: dict[str, PrayerSettings] = {
             prayer: {
                 "enabled": self.enabled[prayer], "reminder_enabled": self.reminders[prayer],
                 "reminder_minutes": int(self.options.get(
@@ -196,6 +223,18 @@ class AzanCoordinator:
             }
             for prayer in PRAYERS
         }
+        if self.ramadan_enabled and self.options.get(source_key("fajr", "suhoor")):
+            timing["fajr"]["suhoor_reminder_minutes"] = int(self.options.get(
+                "ramadan_suhoor_reminder_minutes", 0,
+            ))
+        return timing
+
+    def _day_events(
+        self, day: date, times: dict[str, datetime], timing: dict[str, PrayerSettings],
+    ) -> list[Event]:
+        return build_events(times, {
+            **timing, "fajr": {**timing["fajr"], "is_ramadan": self._is_ramadan(day)},
+        })
 
     @callback
     def _refresh(self, _: datetime) -> None:
@@ -228,7 +267,8 @@ class AzanCoordinator:
         now = now or dt_util.utcnow()
         timing = self._timing
         events = due_events(
-            [event for times in self._days for event in build_events(times, timing)], now,
+            [event for day, times in self._days for event in self._day_events(day, times, timing)],
+            now,
         )
         self._update_next(now)
         points = [event.when.timestamp() for event in events]
@@ -237,7 +277,7 @@ class AzanCoordinator:
         if points:
             when = min(points)
             at_time = [event for event in events if event.when.timestamp() == when]
-            at_time.sort(key=lambda event: event.kind != "azan")
+            at_time.sort(key=lambda event: ("azan", "suhoor", "reminder").index(event.kind))
             self._alarm = async_track_point_in_time(
                 self.hass, partial(self._on_alarm, at_time), datetime.fromtimestamp(when, UTC),
             )
@@ -270,7 +310,10 @@ class AzanCoordinator:
             event.when.astimezone(UTC).isoformat()
         )
 
-    def _enabled(self, prayer: str, kind: ClipKind) -> bool:
+    def _enabled(self, prayer: str, kind: ClipKind, *, automatic: bool = True) -> bool:
+        if not automatic:
+            # Manual tests and actions always play; mute only affects automatic playback.
+            return True
         return (
             not self.muted
             and (kind == "dua" or (
@@ -282,7 +325,7 @@ class AzanCoordinator:
         await self._recovery_ready.wait()
         if not self._running or self._stopping or generation != self._generation:
             return
-        if event.kind == "reminder" and self._lock.locked():
+        if event.kind in _REMINDER_KINDS and self._lock.locked():
             self._mark_handled(event)
             await self._save()
             return
@@ -296,14 +339,22 @@ class AzanCoordinator:
             if generation == self._generation and self._enabled(event.prayer, event.kind):
                 dua = (self.options.get(source_key(event.prayer, "dua"))
                        if event.kind == "azan" else None)
+                ramadan_dua = None
+                if (
+                    event.kind == "azan" and self.ramadan_enabled
+                    and (key := RAMADAN_SOURCE_KEYS.get((event.prayer, "ramadan_dua")))
+                    and self._is_ramadan(event.when.astimezone(self.tz).date())
+                ):
+                    ramadan_dua = self.options.get(key)
                 await self._launch(
-                    event.prayer, event.kind, self.speakers, generation, dua=dua, automatic=True,
+                    event.prayer, event.kind, self.speakers, generation,
+                    dua=dua, ramadan_dua=ramadan_dua, automatic=True,
                 )
 
     async def async_play(
         self, prayer: str, kind: ClipKind, targets: set[str] | None = None,
     ) -> None:
-        """Play one manually requested recording even when automatic playback is muted."""
+        """Play one manually requested recording."""
         generation = self._generation
         if not self._running or self._stopping or self._lock.locked():
             return
@@ -319,11 +370,13 @@ class AzanCoordinator:
 
     async def _launch(
         self, prayer: str, kind: ClipKind, speakers: list[Speaker], generation: int, *,
-        source: str | None = None, dua: str | None = None, automatic: bool = False,
-        replay: bool = False, delay: float = 0,
+        source: str | None = None, dua: str | None = None, ramadan_dua: str | None = None,
+        automatic: bool = False, replay: bool = False, delay: float = 0,
     ) -> None:
         task = self._background(
-            self._sequence(prayer, kind, speakers, source, dua, automatic, replay, delay),
+            self._sequence(
+                prayer, kind, speakers, source, dua, ramadan_dua, automatic, replay, delay,
+            ),
             f"play {prayer} {kind}",
         )
         self._active = task
@@ -337,7 +390,7 @@ class AzanCoordinator:
 
     @staticmethod
     def _lead_in(kind: ClipKind) -> float:
-        return 0.7 if kind == "reminder" else 0
+        return 0.7 if kind in _REMINDER_KINDS else 0
 
     def _player(self, speaker: Speaker) -> Player:
         cls = AlexaPlayer if speaker["type"] == "alexa" else GenericPlayer
@@ -396,7 +449,9 @@ class AzanCoordinator:
         try:
             if isinstance(player, AlexaPlayer):
                 assert playback.alexa_base
-                await player.play(playback.parts, playback.alexa_base, volume, kind == "reminder")
+                await player.play(
+                    playback.parts, playback.alexa_base, volume, kind in _REMINDER_KINDS,
+                )
             else:
                 assert isinstance(player, GenericPlayer) and playback.generic_url
                 await player.play(playback.generic_url, volume)
@@ -440,16 +495,18 @@ class AzanCoordinator:
 
     async def _sequence(
         self, prayer: str, kind: ClipKind, speakers: list[Speaker], source: str | None,
-        dua: str | None, automatic: bool, replay: bool, delay: float,
+        dua: str | None, ramadan_dua: str | None, automatic: bool, replay: bool, delay: float,
     ) -> None:
         try:
             if delay:
                 await asyncio.sleep(delay)
-            if automatic and not self._enabled(prayer, kind):
+            if not self._enabled(prayer, kind, automatic=automatic):
                 return
             recording = source or self.options.get(source_key(prayer, kind))
             if not recording or not speakers:
                 return
+            if ramadan_dua:
+                await self._clip(prayer, "ramadan_dua", speakers, ramadan_dua, None, automatic, False)
             successful = await self._clip(prayer, kind, speakers, recording, dua, automatic, replay)
             if dua and successful and not self.muted:
                 await self._clip(
@@ -487,7 +544,7 @@ class AzanCoordinator:
             if not await player.wait_available(timeout):
                 await self._notify_failure(speaker, prayer, kind, "offline")
                 return None
-            if automatic and not self._enabled(prayer, kind):
+            if not self._enabled(prayer, kind, automatic=automatic):
                 return None
             first = self._state["playing"] is None
             if first:
@@ -565,15 +622,15 @@ class AzanCoordinator:
         enabled = {prayer: options["enabled"] for prayer, options in timing.items()}
         reminders = dict.fromkeys(PRAYERS, False)
         minutes = {prayer: options["reminder_minutes"] for prayer, options in timing.items()}
-        for day in self._days:
-            for event in build_events(day, timing):
+        for day, day_times in self._days:
+            for event in self._day_events(day, day_times, timing):
                 age = (now - event.when.astimezone(UTC)).total_seconds()
                 if event.kind == "azan" and 0 <= age <= 360:
                     times[event.prayer] = event.when
                 elif event.kind == "reminder" and 0 <= age <= 240 and not self._handled(event):
                     reminder_events[event.prayer] = event
                     reminders[event.prayer] = True
-                    times[event.prayer] = day[event.prayer]
+                    times[event.prayer] = day_times[event.prayer]
         playing = self._state["playing"] or {}
         state = self._state
         ignored = not playing.get("automatic", True) or playing.get("replayed", False)
@@ -596,7 +653,10 @@ class AzanCoordinator:
         if action.kind == "replay_azan":
             event = Event(times[prayer], prayer, "azan")
             self._mark_handled(event)
-            await self._launch(prayer, "azan", self.speakers, generation, dua=action.dua,
+            dua = action.dua
+            if playing.get("kind") == "ramadan_dua":
+                dua = self.options.get(source_key(prayer, "dua"))
+            await self._launch(prayer, "azan", self.speakers, generation, dua=dua,
                                automatic=True, replay=True)
         elif action.kind == "play_dua":
             await self._launch(prayer, "dua", self.speakers, generation,

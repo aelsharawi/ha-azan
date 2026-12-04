@@ -39,6 +39,11 @@ def audio() -> ModuleType:
 
 
 @pytest.fixture(scope="session")
+def hijri() -> ModuleType:
+    return load_pure("hijri")
+
+
+@pytest.fixture(scope="session")
 def recovery() -> ModuleType:
     return load_pure("recovery")
 

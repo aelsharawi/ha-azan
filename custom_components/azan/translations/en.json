@@ -93,6 +93,22 @@
           "isha_reminder_minutes": "Isha reminder lead time (minutes)",
           "isha_volume": "Isha volume"
         }
+      },
+      "ramadan": {
+        "title": "Ramadan",
+        "description": "Configure optional recordings for Ramadan. Use an HTTP(S) URL or a path under the Home Assistant www folder. Leave a recording blank to skip it.",
+        "data": {
+          "ramadan_enabled": "Enable automatic Ramadan recordings",
+          "hijri_adjustment": "Hijri date adjustment (days)",
+          "ramadan_suhoor_source": "Suhoor dua before the Fajr azan",
+          "ramadan_iftar_source": "Iftar dua before the Maghrib azan",
+          "ramadan_suhoor_reminder_minutes": "Suhoor reminder lead time (minutes)",
+          "ramadan_suhoor_reminder_source": "Suhoor wake-up recording"
+        },
+        "data_description": {
+          "hijri_adjustment": "Days to add to the Umm al-Qura date to match your local moon sighting.",
+          "ramadan_suhoor_reminder_minutes": "Set to zero to turn off the wake-up reminder."
+        }
       }
     },
     "error": {
@@ -138,6 +154,34 @@
             "name": "Next time"
           }
         }
+      },
+      "hijri_date": {
+        "name": "Hijri date",
+        "state_attributes": {
+          "year": {
+            "name": "Year"
+          },
+          "month": {
+            "name": "Month"
+          },
+          "day": {
+            "name": "Day"
+          },
+          "month_name_en": {
+            "name": "Month name (English)"
+          },
+          "month_name_ar": {
+            "name": "Month name (Arabic)"
+          },
+          "adjustment": {
+            "name": "Adjustment (days)"
+          }
+        }
+      }
+    },
+    "binary_sensor": {
+      "ramadan": {
+        "name": "Ramadan"
       }
     },
     "switch": {
@@ -203,11 +247,11 @@
       "fields": {
         "prayer": {
           "name": "Prayer",
-          "description": "The prayer whose recording to play."
+          "description": "The prayer whose recording to play. Choose Fajr or Maghrib for a Ramadan dua. Choose Fajr for the suhoor wake-up."
         },
         "kind": {
           "name": "Recording",
-          "description": "Choose azan, reminder, or dua."
+          "description": "Choose an azan, reminder, dua, Ramadan dua, or suhoor wake-up recording."
         },
         "target": {
           "name": "Speakers",
@@ -218,6 +262,17 @@
     "stop": {
       "name": "Stop playback",
       "description": "Stop current Azan playback and cancel queued clips."
+    }
+  },
+  "selector": {
+    "recording_kind": {
+      "options": {
+        "azan": "Azan",
+        "reminder": "Reminder",
+        "dua": "Dua",
+        "ramadan_dua": "Ramadan dua",
+        "suhoor": "Suhoor wake-up"
+      }
     }
   }
 }

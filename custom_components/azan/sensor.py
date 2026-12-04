@@ -1,4 +1,4 @@
-"""Expose today's prayer times and the next astronomical prayer."""
+"""Expose prayer times and the local Hijri date."""
 
 from __future__ import annotations
 
@@ -17,10 +17,11 @@ from .prayer_times import TIME_KEYS
 async def async_setup_entry(
     hass: HomeAssistant, entry: AzanConfigEntry, async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Create six timestamp sensors and the next-prayer sensor."""
+    """Create timestamp sensors and the Hijri date sensor."""
     async_add_entities([
         *(PrayerSensor(entry.runtime_data, key) for key in TIME_KEYS),
         PrayerSensor(entry.runtime_data, "next_prayer"),
+        HijriDateSensor(entry.runtime_data),
     ])
 
 
@@ -54,6 +55,43 @@ class PrayerSensor(SensorEntity):
 
     async def async_added_to_hass(self) -> None:
         """Subscribe to timetable updates."""
+        await super().async_added_to_hass()
+        self.async_on_remove(async_dispatcher_connect(
+            self.hass, self.coordinator.signal, self.async_write_ha_state,
+        ))
+
+
+class HijriDateSensor(SensorEntity):
+    """The Hijri date of the location's current civil day."""
+
+    _attr_should_poll = False
+    _attr_has_entity_name = True
+    _attr_translation_key = "hijri_date"
+
+    def __init__(self, coordinator: AzanCoordinator) -> None:
+        self.coordinator = coordinator
+        self._attr_unique_id = f"{coordinator.entry.entry_id}_hijri_date"
+
+    @property
+    def native_value(self) -> str | None:
+        """Return the Hijri date as YYYY-MM-DD."""
+        day = self.coordinator.hijri_date
+        return day.isoformat() if day else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Expose the calendar fields and applied adjustment."""
+        day = self.coordinator.hijri_date
+        if day is None:
+            return None
+        return {
+            "year": day.year, "month": day.month, "day": day.day,
+            "month_name_en": day.month_name_en, "month_name_ar": day.month_name_ar,
+            "adjustment": self.coordinator.hijri_adjustment,
+        }
+
+    async def async_added_to_hass(self) -> None:
+        """Subscribe to calendar updates."""
         await super().async_added_to_hass()
         self.async_on_remove(async_dispatcher_connect(
             self.hass, self.coordinator.signal, self.async_write_ha_state,

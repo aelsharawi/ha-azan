@@ -22,13 +22,15 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
-    CLIP_KINDS,
     DEFAULT_NAME,
     DEFAULT_VOLUME,
     DEFAULT_WAIT_SECONDS,
     DOMAIN,
+    PRAYER_CLIP_KINDS,
+    RAMADAN_SOURCE_KEYS,
     source_key,
 )
+from .hijri import MAX_ADJUSTMENT
 from .player import valid_external_url, valid_source
 from .prayer_times import HIGH_LAT_RULES, METHODS, PRAYERS
 from .schedule import DEFAULT_REMINDER_MINUTES
@@ -110,7 +112,7 @@ class AzanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class AzanOptionsFlow(config_entries.OptionsFlow):
-    """Configure audio, speaker transport, and per-prayer timing."""
+    """Configure audio, speakers, prayer timing, and Ramadan options."""
 
     def __init__(self) -> None:
         self._options: dict[str, Any] = {}
@@ -124,7 +126,7 @@ class AzanOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_audio(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Collect optional recordings for each prayer and clip kind."""
-        keys = [source_key(prayer, kind) for prayer in PRAYERS for kind in CLIP_KINDS]
+        keys = [source_key(prayer, kind) for prayer in PRAYERS for kind in PRAYER_CLIP_KINDS]
         errors: dict[str, str] = {}
         if user_input is not None:
             provided = {key: str(user_input.get(key, "")).strip() for key in keys}
@@ -218,7 +220,7 @@ class AzanOptionsFlow(config_entries.OptionsFlow):
                 key: float(value) if key.endswith("_volume") else int(value)
                 for key, value in user_input.items()
             })
-            return self.async_create_entry(title="", data=self._options)
+            return await self.async_step_ramadan()
         fields = {}
         for prayer in PRAYERS:
             fields.update({
@@ -231,4 +233,34 @@ class AzanOptionsFlow(config_entries.OptionsFlow):
             step_id="timing", data_schema=self.add_suggested_values_to_schema(
                 vol.Schema(fields), self._options,
             ),
+        )
+
+    async def async_step_ramadan(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Collect the Hijri adjustment and optional Ramadan recordings."""
+        keys = RAMADAN_SOURCE_KEYS.values()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            provided = {key: str(user_input.get(key, "")).strip() for key in keys}
+            errors = {key: "invalid_source" for key, value in provided.items()
+                      if value and not valid_source(value)}
+            if not errors:
+                self._options.update(
+                    provided,
+                    ramadan_enabled=user_input.get("ramadan_enabled", True),
+                    hijri_adjustment=int(user_input.get("hijri_adjustment", 0)),
+                    ramadan_suhoor_reminder_minutes=int(user_input.get(
+                        "ramadan_suhoor_reminder_minutes", 0,
+                    )),
+                )
+                return self.async_create_entry(title="", data=self._options)
+        schema = vol.Schema({
+            vol.Optional("ramadan_enabled", default=True): BooleanSelector(),
+            vol.Optional("hijri_adjustment", default=0): _number(-MAX_ADJUSTMENT, MAX_ADJUSTMENT),
+            **{vol.Optional(key): TextSelector() for key in keys},
+            vol.Optional("ramadan_suhoor_reminder_minutes", default=0): _number(0, 120),
+        })
+        return self.async_show_form(
+            step_id="ramadan",
+            data_schema=self.add_suggested_values_to_schema(schema, user_input or self._options),
+            errors=errors,
         )

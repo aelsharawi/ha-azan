@@ -5,6 +5,8 @@ Azan plays the Islamic call to prayer on Amazon Echo and Home Assistant media pl
 ## Features
 
 - Five daily prayer times, sunrise, and a next-prayer timestamp with `next_prayer` and `next_time` attributes.
+- A Hijri date sensor and Ramadan binary sensor based on the Umm al-Qura calendar, with a local moon-sighting adjustment.
+- Suhoor and iftar duas before the Fajr and Maghrib azans in Ramadan, plus an optional suhoor wake-up reminder.
 - 23 calculation method choices including custom angles, Shafi or Hanafi Asr, high-latitude adjustments, and per-prayer minute offsets.
 - Separate recordings for each azan, reminder, and dua, including a dedicated Fajr azan.
 - Multiple speakers with volume overrides, volume restoration, and optional offline-speaker notifications.
@@ -39,14 +41,22 @@ Azan plays the Islamic call to prayer on Amazon Echo and Home Assistant media pl
    <!-- screenshot: per-prayer audio settings -->
 3. In **Speakers**, select your media players. Azan suggests the Echo playback type for entities supplied by Alexa Media Player. Confirm the playback type and optionally override the volume per speaker. Set the offline wait, volume restoration, and an optional failure action such as `notify.mobile_app_phone`. For Echo, supply a public HTTPS base URL if Home Assistant cannot find one.
    <!-- screenshot: speaker selection and Alexa configuration -->
-4. In **Prayer timing and volume**, set offsets, reminder lead times, and volume. Reminders default to 15 minutes before the prayer when a recording is configured. Set the lead to zero to turn off a reminder. The per-prayer switches can temporarily disable azans and their reminders. Turn on **Mute (travel or today)** to pause automatic playback, then turn it off to resume. Test buttons and manual actions remain available while muted.
+4. In **Prayer timing and volume**, set offsets, reminder lead times, and volume. Reminders default to 15 minutes before the prayer when a recording is configured. Set the lead to zero to turn off a reminder. The per-prayer switches can temporarily disable azans and their reminders. Turn on **Mute (travel or today)** to pause automatic playback. Test buttons and manual azan, reminder, and dua actions remain available while muted.
    <!-- screenshot: timing settings and test buttons -->
+5. In **Ramadan**, optionally add the suhoor and iftar duas, set a suhoor wake-up reminder, or adjust the Hijri date.
 
 If you create the `www` directory for the first time, restart Home Assistant so it serves the files under `/local/`. Keep recordings in a folder you intend the speakers to access. [Home Assistant static file hosting](https://www.home-assistant.io/integrations/http/#hosting-files)
 
 ### Where to get recordings
 
 Use recordings you made or have the rights to use. Many sites forbid redistribution, and the right to listen to a recording does not necessarily include the right to serve it publicly. Azan ships no audio and only downloads the URLs you enter when preparing Echo copies.
+
+## Ramadan
+
+- During Ramadan, Azan plays the configured suhoor dua immediately before the scheduled Fajr azan and the iftar dua immediately before the scheduled Maghrib azan. The usual per-prayer dua follows the azan. The clips use the same speakers and volume settings.
+- For a separate suhoor wake-up, add a recording and set a lead time of 1 to 120 minutes before Fajr. A lead time of zero turns it off. The Fajr azan switch also controls this reminder.
+- **Hijri adjustment** adds up to two days in either direction to the Umm al-Qura date to match your local moon sighting. Set `+1` when your local Hijri date is a day ahead. The Hijri date and Ramadan sensors update at local midnight. Fajr and Maghrib on the same civil day use the same fasting date.
+- For the Makkah calculation method, Isha is 120 minutes after Maghrib during Ramadan and 90 minutes after Maghrib the rest of the year, before per-prayer offsets. This rule and the calendar sensors follow the adjustment even when automatic Ramadan recordings are disabled.
 
 ## Speaker notes
 
@@ -59,7 +69,9 @@ Use recordings you made or have the rights to use. Many sites forbid redistribut
 
 ## Actions and events
 
-Use `azan.play` with a `prayer` of `fajr`, `dhuhr`, `asr`, `maghrib`, or `isha` and a `kind` of `azan`, `reminder`, or `dua`. Omit the optional `target` field to use all configured speakers. Use `azan.stop` to cancel playback and pending clips. Speakers that support media stop receive a stop request. Reminders and manual requests skip when Azan is busy, while scheduled azans wait their turn.
+Use `azan.play` with a `prayer` of `fajr`, `dhuhr`, `asr`, `maghrib`, or `isha` and a `kind` of `azan`, `reminder`, `dua`, `ramadan_dua`, or `suhoor`. Use `ramadan_dua` with `fajr` for the suhoor dua or `maghrib` for the iftar dua. Use `suhoor` with `fajr` for the wake-up reminder. You can test these recordings year-round, even while muted.
+
+Omit the optional `target` field to use all configured speakers. Use `azan.stop` to cancel playback and pending clips. Speakers that support media stop receive a stop request. Reminders and manual requests skip when Azan is busy, while scheduled azans wait their turn.
 
 ```yaml
 action: azan.play
@@ -70,7 +82,7 @@ data:
     - media_player.living_room
 ```
 
-The `azan_event` event carries `prayer`, `kind`, `phase` (`start` or `end`), and `entry_id`. If a speaker stays offline past the configured wait, `azan_speaker_unavailable` carries `prayer`, `kind`, `entry_id`, and `speaker`.
+The `azan_event` event carries `prayer`, `kind` (`azan`, `reminder`, `dua`, `ramadan_dua`, or `suhoor`), `phase` (`start` or `end`), and `entry_id`. If a speaker stays offline past the configured wait, `azan_speaker_unavailable` carries `prayer`, `kind`, `entry_id`, and `speaker`.
 
 Replace the example entities and phone action below with your own. This automation pauses a TV, dims the living room lights, and sends a push notification when an azan starts.
 
@@ -106,7 +118,7 @@ If you already use Home Assistant’s Islamic Prayer Times integration, import [
 
 Azan records active playback, pending duas, and original speaker volumes in Home Assistant storage. Recovery starts 45 seconds after Home Assistant starts. It restores saved volumes first, then chooses the applicable action.
 
-- Replay an interrupted, enabled azan once if both the scheduled prayer time and the playback start are at most six minutes old. A pending dua can follow the replay.
+- Replay an interrupted, enabled azan once if both the scheduled prayer time and the playback start are at most six minutes old. If playback was interrupted during the Ramadan dua, recovery starts with the azan. A normal per-prayer dua can follow the replay.
 - Play a pending dua on its own if it was due at most ten minutes ago or is due within the next five minutes. A future dua waits until its due time.
 - Recover a missed enabled reminder if it was due in the last four minutes and no higher-priority recovery applies.
 
@@ -115,8 +127,6 @@ A completed azan stays completed even if its dua was pending. The mute switch al
 ## FAQ
 
 **Does Azan need the internet to calculate prayer times?** The calculations run locally. Playback needs whatever connectivity your sources and speakers require.
-
-**Does the Makkah method change Isha during Ramadan?** This release uses a fixed 90-minute interval after Maghrib all year.
 
 **What happens at extreme latitudes?** High-latitude rules adjust twilight using the length of the night. When a solar event has no calculation and there is no sunrise or sunset from which to adjust it, its timestamp is unknown and no audio is scheduled for it.
 
@@ -134,6 +144,8 @@ A completed azan stays completed even if its dua was pending. The mute switch al
 <div dir="rtl" lang="ar">
 
 تضيف هذه الإضافة الأذان إلى هوم أسيستنت. تحسب مواقيت الصلاة محليًا بحسب موقعك والمنطقة الزمنية، وتشغّل التسجيلات التي تختارها على مكبرات إيكو ومشغلات الوسائط المتوافقة. يمكنك تخصيص أذان الفجر، وتشغيل تذكير قبل الصلاة ودعاء بعدها، وضبط مستوى الصوت أو كتم التشغيل التلقائي مؤقتًا. أضف تسجيلات تملك حق استخدامها، ثم جرّب التشغيل من أزرار الاختبار.
+
+تعرض الإضافة التاريخ الهجري وتبيّن ما إذا كان اليوم من رمضان، مع إمكانية تعديل التاريخ ليتوافق مع رؤية الهلال في بلدك. في رمضان يمكنك تشغيل دعاء السحور قبل أذان الفجر ودعاء الإفطار قبل أذان المغرب، وضبط تذكير اختياري للاستيقاظ للسحور.
 
 </div>
 

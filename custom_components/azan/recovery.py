@@ -41,7 +41,7 @@ def decide(
     started = _timestamp(playing.get("started"))
 
     if (
-        playing.get("kind") == "azan" and prayer in PRAYERS and prayer in times
+        playing.get("kind") in {"azan", "ramadan_dua"} and prayer in PRAYERS and prayer in times
         and enabled.get(prayer, False) and started is not None
         and 0 <= current - started <= 360 and 0 <= current - times[prayer].timestamp() <= 360
     ):

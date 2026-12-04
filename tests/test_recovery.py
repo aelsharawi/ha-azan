@@ -63,6 +63,20 @@ def test_replay_includes_following_dua(recovery):
     ]
 
 
+@pytest.mark.parametrize(("age", "replay"), [(6, True), (7, False)])
+def test_interrupted_ramadan_dua(recovery, age, replay):
+    state = {
+        "busy": True,
+        "playing": {"kind": "ramadan_dua", "prayer": "maghrib", "started": AZAN.isoformat()},
+    }
+    expected = [recovery.Action("restore_volumes")]
+    if replay:
+        expected.append(recovery.Action("replay_azan", "maghrib"))
+    assert recovery.decide(
+        state, AZAN + timedelta(minutes=age), {"maghrib": AZAN}, {"maghrib": True}, {}, {},
+    ) == [*expected, recovery.Action("clear")]
+
+
 @pytest.mark.parametrize(
     ("enabled", "reminder", "minutes", "replay"),
     [(True, True, 15, True), (True, False, 15, False),

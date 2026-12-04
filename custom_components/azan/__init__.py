@@ -15,7 +15,7 @@ from .const import CLIP_KINDS, DOMAIN
 from .coordinator import AzanConfigEntry, AzanCoordinator
 from .prayer_times import PRAYERS
 
-_PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.BUTTON]
+_PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SWITCH, Platform.BUTTON]
 _PLAY_SCHEMA = vol.Schema({
     vol.Required("prayer"): vol.In(PRAYERS),
     vol.Required("kind"): vol.In(CLIP_KINDS),
@@ -37,6 +37,11 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     runtime = hass.data[DOMAIN] = Runtime()
 
     async def play(call: ServiceCall) -> None:
+        prayer, kind = call.data["prayer"], call.data["kind"]
+        if kind == "ramadan_dua" and prayer not in ("fajr", "maghrib"):
+            raise ServiceValidationError("Ramadan duas require Fajr or Maghrib")
+        if kind == "suhoor" and prayer != "fajr":
+            raise ServiceValidationError("The suhoor reminder requires Fajr")
         targets = set(call.data["target"]) if "target" in call.data else None
         coordinators = [
             coordinator for coordinator in runtime.entries.values()
@@ -46,7 +51,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         if not coordinators:
             raise ServiceValidationError("No configured Azan speakers match the request")
         await asyncio.gather(*(
-            coordinator.async_play(call.data["prayer"], call.data["kind"], targets)
+            coordinator.async_play(prayer, kind, targets)
             for coordinator in coordinators
         ))
 

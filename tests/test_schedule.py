@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import pytest
+
 
 def test_sorted_events_and_cutoff(schedule):
     fajr = datetime(2026, 1, 15, 4, 0, tzinfo=UTC)
@@ -41,3 +43,22 @@ def test_reminder_uses_elapsed_time_at_dst_change(schedule):
     reminder, _ = schedule.build_events({"fajr": when}, {})
     assert reminder.when.timestamp() == when.timestamp() - 900
     assert (reminder.when.hour, reminder.when.minute) == (0, 55)
+
+
+@pytest.mark.parametrize(
+    ("ramadan", "minutes", "enabled", "expected"),
+    [(True, 90, True, True), (False, 90, True, False),
+     (True, 0, True, False), (True, 90, False, False)],
+)
+def test_suhoor_schedule(schedule, ramadan, minutes, enabled, expected):
+    fajr = datetime(2025, 3, 1, 1, 0, tzinfo=UTC)
+    events = schedule.build_events({"fajr": fajr}, {"fajr": {
+        "enabled": enabled, "reminder_enabled": False,
+        "is_ramadan": ramadan, "suhoor_reminder_minutes": minutes,
+    }})
+    expected_events = []
+    if expected:
+        expected_events.append(schedule.Event(fajr - timedelta(minutes=90), "fajr", "suhoor"))
+    if enabled:
+        expected_events.append(schedule.Event(fajr, "fajr", "azan"))
+    assert events == expected_events

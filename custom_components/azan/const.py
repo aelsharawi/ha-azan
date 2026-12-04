@@ -14,8 +14,14 @@ RECOVERY_DELAY_SECONDS = 45
 CACHE_PATH = ("www", "azan", "cache")
 CACHE_URL_PATH = "/local/azan/cache"
 
-type ClipKind = Literal["azan", "reminder", "dua"]
-CLIP_KINDS = ("azan", "reminder", "dua")
+type ClipKind = Literal["azan", "reminder", "dua", "ramadan_dua", "suhoor"]
+PRAYER_CLIP_KINDS = ("azan", "reminder", "dua")
+CLIP_KINDS = (*PRAYER_CLIP_KINDS, "ramadan_dua", "suhoor")
+RAMADAN_SOURCE_KEYS: dict[tuple[str, ClipKind], str] = {
+    ("fajr", "ramadan_dua"): "ramadan_suhoor_source",
+    ("maghrib", "ramadan_dua"): "ramadan_iftar_source",
+    ("fajr", "suhoor"): "ramadan_suhoor_reminder_source",
+}
 
 
 class Speaker(TypedDict):
@@ -28,4 +34,4 @@ class Speaker(TypedDict):
 
 def source_key(prayer: str, kind: ClipKind) -> str:
     """Return the settings key for a prayer recording."""
-    return f"{prayer}_{kind}_source"
+    return RAMADAN_SOURCE_KEYS.get((prayer, kind), f"{prayer}_{kind}_source")
