@@ -1,0 +1,43 @@
+"""Verify schedule filtering, ordering and reminder timing."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+
+def test_sorted_events_and_cutoff(schedule):
+    fajr = datetime(2026, 1, 15, 4, 0, tzinfo=UTC)
+    dhuhr = fajr + timedelta(hours=7)
+    times = {
+        "dhuhr": dhuhr, "sunrise": fajr + timedelta(hours=1), "fajr": fajr,
+        "asr": dhuhr + timedelta(hours=2),
+    }
+    events = schedule.build_events(times, {
+        "fajr": {"reminder_minutes": 0}, "asr": {"enabled": False},
+    })
+    assert events == [
+        schedule.Event(fajr, "fajr", "azan"),
+        schedule.Event(dhuhr - timedelta(minutes=15), "dhuhr", "reminder"),
+        schedule.Event(dhuhr, "dhuhr", "azan"),
+    ]
+    assert schedule.due_events(events, events[1].when) == events[1:]
+    assert schedule.due_events(events, dhuhr + timedelta(seconds=1)) == []
+
+
+def test_disabled_and_cross_day_reminder(schedule):
+    maghrib = datetime(2026, 6, 21, 18, tzinfo=UTC)
+    isha = maghrib + timedelta(hours=6, minutes=10)
+    events = schedule.build_events(
+        {"maghrib": maghrib, "isha": isha}, {"maghrib": {"reminder_enabled": False}},
+    )
+    assert len(events) == 3
+    assert events[1] == schedule.Event(isha - timedelta(minutes=15), "isha", "reminder")
+    assert events[1].when.date() == maghrib.date()
+
+
+def test_reminder_uses_elapsed_time_at_dst_change(schedule):
+    when = datetime(2026, 3, 29, 2, 10, tzinfo=ZoneInfo("Europe/London"))
+    reminder, _ = schedule.build_events({"fajr": when}, {})
+    assert reminder.when.timestamp() == when.timestamp() - 900
+    assert (reminder.when.hour, reminder.when.minute) == (0, 55)

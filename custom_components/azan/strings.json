@@ -1,0 +1,223 @@
+{
+  "title": "Azan",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Location",
+        "description": "Choose where and how to calculate your prayer times.",
+        "data": {
+          "name": "Name",
+          "latitude": "Latitude",
+          "longitude": "Longitude",
+          "time_zone": "Time zone (IANA)",
+          "method": "Calculation method",
+          "school": "Asr school",
+          "high_lat": "High-latitude rule"
+        }
+      },
+      "custom": {
+        "title": "Custom angles",
+        "description": "Set the degrees of solar depression used to calculate Fajr and Isha.",
+        "data": {
+          "fajr_angle": "Fajr angle (degrees)",
+          "isha_angle": "Isha angle (degrees)"
+        }
+      }
+    },
+    "error": {
+      "invalid_time_zone": "Enter an IANA time zone, such as Africa/Cairo."
+    },
+    "abort": {
+      "already_configured": "Azan is already configured for these coordinates."
+    }
+  },
+  "options": {
+    "step": {
+      "audio": {
+        "title": "Recordings",
+        "description": "Enter an HTTP(S) URL or a path under your Home Assistant www folder. Leave a field blank to skip that clip.",
+        "data": {
+          "fajr_azan_source": "Fajr azan",
+          "fajr_reminder_source": "Fajr reminder",
+          "fajr_dua_source": "Fajr dua",
+          "dhuhr_azan_source": "Dhuhr azan",
+          "dhuhr_reminder_source": "Dhuhr reminder",
+          "dhuhr_dua_source": "Dhuhr dua",
+          "asr_azan_source": "Asr azan",
+          "asr_reminder_source": "Asr reminder",
+          "asr_dua_source": "Asr dua",
+          "maghrib_azan_source": "Maghrib azan",
+          "maghrib_reminder_source": "Maghrib reminder",
+          "maghrib_dua_source": "Maghrib dua",
+          "isha_azan_source": "Isha azan",
+          "isha_reminder_source": "Isha reminder",
+          "isha_dua_source": "Isha dua"
+        }
+      },
+      "speakers": {
+        "title": "Speakers",
+        "description": "Select your media players and choose how Azan handles unavailable speakers and volume.",
+        "data": {
+          "speaker_entities": "Media players",
+          "wait_for_speaker_seconds": "Wait for an offline speaker (seconds)",
+          "restore_volume": "Restore the original volume",
+          "notify_service": "Failure notification action",
+          "external_base_url": "Public HTTPS base URL for Echo"
+        }
+      },
+      "speaker": {
+        "title": "Speaker settings",
+        "description": "Choose the playback type and optional volume for {entity}.",
+        "data": {
+          "type": "Playback type",
+          "volume_override": "Volume override"
+        }
+      },
+      "timing": {
+        "title": "Prayer timing and volume",
+        "description": "A zero-minute lead time disables that prayer’s reminder. Offsets move the calculated prayer time.",
+        "data": {
+          "fajr_offset": "Fajr offset (minutes)",
+          "fajr_reminder_minutes": "Fajr reminder lead time (minutes)",
+          "fajr_volume": "Fajr volume",
+          "dhuhr_offset": "Dhuhr offset (minutes)",
+          "dhuhr_reminder_minutes": "Dhuhr reminder lead time (minutes)",
+          "dhuhr_volume": "Dhuhr volume",
+          "asr_offset": "Asr offset (minutes)",
+          "asr_reminder_minutes": "Asr reminder lead time (minutes)",
+          "asr_volume": "Asr volume",
+          "maghrib_offset": "Maghrib offset (minutes)",
+          "maghrib_reminder_minutes": "Maghrib reminder lead time (minutes)",
+          "maghrib_volume": "Maghrib volume",
+          "isha_offset": "Isha offset (minutes)",
+          "isha_reminder_minutes": "Isha reminder lead time (minutes)",
+          "isha_volume": "Isha volume"
+        }
+      }
+    },
+    "error": {
+      "invalid_source": "Enter an HTTP(S) URL or a recording path under the www folder.",
+      "invalid_external_url": "Enter an HTTPS base URL without credentials, a query, or a fragment.",
+      "invalid_notify_service": "Enter a notification action such as notify.mobile_app_phone."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "fajr": {
+        "name": "Fajr"
+      },
+      "dhuhr": {
+        "name": "Dhuhr"
+      },
+      "asr": {
+        "name": "Asr"
+      },
+      "maghrib": {
+        "name": "Maghrib"
+      },
+      "isha": {
+        "name": "Isha"
+      },
+      "sunrise": {
+        "name": "Sunrise"
+      },
+      "next_prayer": {
+        "name": "Next prayer",
+        "state_attributes": {
+          "next_prayer": {
+            "name": "Next prayer",
+            "state": {
+              "fajr": "Fajr",
+              "dhuhr": "Dhuhr",
+              "asr": "Asr",
+              "maghrib": "Maghrib",
+              "isha": "Isha"
+            }
+          },
+          "next_time": {
+            "name": "Next time"
+          }
+        }
+      }
+    },
+    "switch": {
+      "mute": {
+        "name": "Mute (travel or today)"
+      },
+      "fajr_azan": {
+        "name": "Fajr azan"
+      },
+      "fajr_reminder": {
+        "name": "Fajr reminder"
+      },
+      "dhuhr_azan": {
+        "name": "Dhuhr azan"
+      },
+      "dhuhr_reminder": {
+        "name": "Dhuhr reminder"
+      },
+      "asr_azan": {
+        "name": "Asr azan"
+      },
+      "asr_reminder": {
+        "name": "Asr reminder"
+      },
+      "maghrib_azan": {
+        "name": "Maghrib azan"
+      },
+      "maghrib_reminder": {
+        "name": "Maghrib reminder"
+      },
+      "isha_azan": {
+        "name": "Isha azan"
+      },
+      "isha_reminder": {
+        "name": "Isha reminder"
+      }
+    },
+    "button": {
+      "stop": {
+        "name": "Stop playback"
+      },
+      "test_fajr": {
+        "name": "Test Fajr azan"
+      },
+      "test_dhuhr": {
+        "name": "Test Dhuhr azan"
+      },
+      "test_asr": {
+        "name": "Test Asr azan"
+      },
+      "test_maghrib": {
+        "name": "Test Maghrib azan"
+      },
+      "test_isha": {
+        "name": "Test Isha azan"
+      }
+    }
+  },
+  "services": {
+    "play": {
+      "name": "Play a recording",
+      "description": "Play a configured recording on selected speakers or on all configured speakers.",
+      "fields": {
+        "prayer": {
+          "name": "Prayer",
+          "description": "The prayer whose recording to play."
+        },
+        "kind": {
+          "name": "Recording",
+          "description": "Choose azan, reminder, or dua."
+        },
+        "target": {
+          "name": "Speakers",
+          "description": "Leave empty to play on all configured speakers."
+        }
+      }
+    },
+    "stop": {
+      "name": "Stop playback",
+      "description": "Stop current Azan playback and cancel queued clips."
+    }
+  }
+}

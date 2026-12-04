@@ -1,0 +1,14 @@
+{
+  "domain": "azan",
+  "name": "Azan",
+  "after_dependencies": ["http", "media_player", "notify"],
+  "codeowners": ["@aelsharawi"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/aelsharawi/ha-azan",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/aelsharawi/ha-azan/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

@@ -1,0 +1,234 @@
+"""Set up prayer calculations and edit recording and speaker options."""
+
+from __future__ import annotations
+
+from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import voluptuous as vol
+from homeassistant import config_entries
+from homeassistant.core import callback
+from homeassistant.data_entry_flow import FlowResult
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.selector import (
+    BooleanSelector,
+    EntitySelector,
+    EntitySelectorConfig,
+    NumberSelector,
+    NumberSelectorConfig,
+    SelectSelector,
+    SelectSelectorConfig,
+    TextSelector,
+)
+
+from .const import (
+    CLIP_KINDS,
+    DEFAULT_NAME,
+    DEFAULT_VOLUME,
+    DEFAULT_WAIT_SECONDS,
+    DOMAIN,
+    source_key,
+)
+from .player import valid_external_url, valid_source
+from .prayer_times import HIGH_LAT_RULES, METHODS, PRAYERS
+from .schedule import DEFAULT_REMINDER_MINUTES
+
+
+def _number(low: float, high: float, step: float | str = 1) -> NumberSelector:
+    return NumberSelector(NumberSelectorConfig(min=low, max=high, step=step, mode="box"))
+
+
+def _select(options: list[str] | list[dict[str, str]]) -> SelectSelector:
+    return SelectSelector(SelectSelectorConfig(options=options, mode="dropdown"))
+
+
+class AzanConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+    """Configure one location per config entry."""
+
+    VERSION = 1
+
+    def __init__(self) -> None:
+        self._location: dict[str, Any] = {}
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Collect a location and a prayer calculation convention."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            user_input = dict(user_input)
+            user_input["time_zone"] = user_input["time_zone"].strip()
+            try:
+                await self.hass.async_add_executor_job(ZoneInfo, user_input["time_zone"])
+            except (ValueError, ZoneInfoNotFoundError):
+                errors["time_zone"] = "invalid_time_zone"
+            if not errors:
+                lat, lon = user_input["latitude"], user_input["longitude"]
+                await self.async_set_unique_id(f"{lat:.3f}_{lon:.3f}")
+                self._abort_if_unique_id_configured()
+                user_input["name"] = user_input["name"].strip() or DEFAULT_NAME
+                self._location = user_input
+                if user_input["method"] == "custom":
+                    return await self.async_step_custom()
+                return self.async_create_entry(title=user_input["name"], data=user_input)
+
+        schema = vol.Schema({
+            vol.Required("name", default=DEFAULT_NAME): TextSelector(),
+            vol.Required("latitude", default=self.hass.config.latitude): _number(-90, 90, "any"),
+            vol.Required("longitude", default=self.hass.config.longitude):
+                _number(-180, 180, "any"),
+            vol.Required("time_zone", default=self.hass.config.time_zone): TextSelector(),
+            vol.Required("method", default="mwl"): _select(
+                [{"value": key, "label": method.name} for key, method in METHODS.items()],
+            ),
+            vol.Required("school", default="shafi"): _select([
+                {"value": "shafi", "label": "Shafi"},
+                {"value": "hanafi", "label": "Hanafi"},
+            ]),
+            vol.Required("high_lat", default="none"): _select(list(HIGH_LAT_RULES)),
+        })
+        return self.async_show_form(
+            step_id="user",
+            data_schema=self.add_suggested_values_to_schema(schema, user_input),
+            errors=errors,
+        )
+
+    async def async_step_custom(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Collect the Fajr and Isha angles for a custom calculation method."""
+        if user_input is not None:
+            return self.async_create_entry(
+                title=self._location["name"], data={**self._location, **user_input},
+            )
+        return self.async_show_form(step_id="custom", data_schema=vol.Schema({
+            vol.Required("fajr_angle", default=18.0): _number(0.1, 30, 0.1),
+            vol.Required("isha_angle", default=17.0): _number(0.1, 30, 0.1),
+        }))
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: config_entries.ConfigEntry) -> AzanOptionsFlow:
+        """Return the configuration entry's options flow."""
+        return AzanOptionsFlow()
+
+
+class AzanOptionsFlow(config_entries.OptionsFlow):
+    """Configure audio, speaker transport, and per-prayer timing."""
+
+    def __init__(self) -> None:
+        self._options: dict[str, Any] = {}
+        self._speaker_ids: list[str] = []
+        self._speakers: list[dict[str, Any]] = []
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Start with the recording sources."""
+        self._options = dict(self.config_entry.options)
+        return await self.async_step_audio(user_input)
+
+    async def async_step_audio(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Collect optional recordings for each prayer and clip kind."""
+        keys = [source_key(prayer, kind) for prayer in PRAYERS for kind in CLIP_KINDS]
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            provided = {key: str(user_input.get(key, "")).strip() for key in keys}
+            errors = {key: "invalid_source" for key, value in provided.items()
+                      if value and not valid_source(value)}
+            if not errors:
+                self._options.update(provided)
+                return await self.async_step_speakers()
+        schema = vol.Schema({vol.Optional(key): TextSelector() for key in keys})
+        return self.async_show_form(
+            step_id="audio",
+            data_schema=self.add_suggested_values_to_schema(schema, user_input or self._options),
+            errors=errors,
+        )
+
+    async def async_step_speakers(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Select media players and collect shared playback settings."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            external = user_input.get("external_base_url", "").strip()
+            notify = user_input.get("notify_service", "").strip()
+            if external and not valid_external_url(external):
+                errors["external_base_url"] = "invalid_external_url"
+            domain, _, service = notify.partition(".")
+            valid_service = service and service.isascii() and service.replace("_", "a").isalnum()
+            if notify and (domain != "notify" or not valid_service or service != service.lower()):
+                errors["notify_service"] = "invalid_notify_service"
+            if not errors:
+                self._options.update(
+                    external_base_url=external, notify_service=notify,
+                    wait_for_speaker_seconds=int(user_input["wait_for_speaker_seconds"]),
+                    restore_volume=user_input["restore_volume"],
+                )
+                self._speaker_ids = list(dict.fromkeys(user_input.get("speaker_entities", [])))
+                self._speakers = []
+                return await self.async_step_speaker()
+        schema = vol.Schema({
+            vol.Optional("speaker_entities"): EntitySelector(
+                EntitySelectorConfig(filter={"domain": "media_player"}, multiple=True),
+            ),
+            vol.Required("wait_for_speaker_seconds", default=DEFAULT_WAIT_SECONDS):
+                _number(0, 3600),
+            vol.Required("restore_volume", default=True): BooleanSelector(),
+            vol.Optional("notify_service"): TextSelector(),
+            vol.Optional("external_base_url"): TextSelector(),
+        })
+        suggested = user_input if user_input is not None else {
+            **self._options,
+            "speaker_entities": [
+                speaker["entity_id"] for speaker in self._options.get("speakers", [])
+            ],
+        }
+        return self.async_show_form(
+            step_id="speakers", data_schema=self.add_suggested_values_to_schema(schema, suggested),
+            errors=errors,
+        )
+
+    async def async_step_speaker(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Choose playback transport and optional volume for each selected speaker."""
+        if user_input is not None:
+            entity_id = self._speaker_ids[len(self._speakers)]
+            self._speakers.append({"entity_id": entity_id, **user_input})
+        if len(self._speakers) == len(self._speaker_ids):
+            self._options["speakers"] = self._speakers
+            return await self.async_step_timing()
+
+        entity_id = self._speaker_ids[len(self._speakers)]
+        existing = next(
+            (speaker for speaker in self._options.get("speakers", [])
+             if speaker["entity_id"] == entity_id), {},
+        )
+        entity = er.async_get(self.hass).async_get(entity_id)
+        default_type = "alexa" if entity and entity.platform == "alexa_media" else "generic"
+        schema = vol.Schema({
+            vol.Required("type", default=default_type): _select([
+                {"value": "generic", "label": "Media player"},
+                {"value": "alexa", "label": "Amazon Echo (Alexa Media Player)"},
+            ]),
+            vol.Optional("volume_override"): _number(0.05, 1, 0.01),
+        })
+        return self.async_show_form(
+            step_id="speaker",
+            data_schema=self.add_suggested_values_to_schema(schema, existing),
+            description_placeholders={"entity": entity_id},
+        )
+
+    async def async_step_timing(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Collect offsets, reminder lead times, and default volumes."""
+        if user_input is not None:
+            self._options.update({
+                key: float(value) if key.endswith("_volume") else int(value)
+                for key, value in user_input.items()
+            })
+            return self.async_create_entry(title="", data=self._options)
+        fields = {}
+        for prayer in PRAYERS:
+            fields.update({
+                vol.Required(f"{prayer}_offset", default=0): _number(-30, 30),
+                vol.Required(f"{prayer}_reminder_minutes", default=DEFAULT_REMINDER_MINUTES):
+                    _number(0, 180),
+                vol.Required(f"{prayer}_volume", default=DEFAULT_VOLUME): _number(0.05, 1, 0.01),
+            })
+        return self.async_show_form(
+            step_id="timing", data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(fields), self._options,
+            ),
+        )

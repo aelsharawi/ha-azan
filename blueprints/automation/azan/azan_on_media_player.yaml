@@ -1,0 +1,94 @@
+blueprint:
+  name: Azan on a media player
+  description: Play your recordings at the five times provided by Islamic Prayer Times.
+  domain: automation
+  source_url: https://github.com/aelsharawi/ha-azan/blob/main/blueprints/automation/azan/azan_on_media_player.yaml
+  homeassistant:
+    min_version: 2024.12.0
+  input:
+    media_player:
+      name: Speakers
+      selector:
+        target:
+          entity:
+            domain: media_player
+    azan_url:
+      name: Azan URL
+      selector:
+        text:
+          type: url
+    fajr_azan_url:
+      name: Fajr azan URL
+      description: Leave blank to use the regular azan recording.
+      default: ""
+      selector:
+        text:
+          type: url
+    volume:
+      name: Volume
+      default: 0.5
+      selector:
+        number:
+          min: 0.05
+          max: 1
+          step: 0.01
+    fajr_sensor:
+      name: Fajr timestamp sensor
+      default: sensor.fajr_prayer
+      selector:
+        entity:
+          filter: {domain: sensor, device_class: timestamp}
+    dhuhr_sensor:
+      name: Dhuhr timestamp sensor
+      default: sensor.dhuhr_prayer
+      selector:
+        entity:
+          filter: {domain: sensor, device_class: timestamp}
+    asr_sensor:
+      name: Asr timestamp sensor
+      default: sensor.asr_prayer
+      selector:
+        entity:
+          filter: {domain: sensor, device_class: timestamp}
+    maghrib_sensor:
+      name: Maghrib timestamp sensor
+      default: sensor.maghrib_prayer
+      selector:
+        entity:
+          filter: {domain: sensor, device_class: timestamp}
+    isha_sensor:
+      name: Isha timestamp sensor
+      default: sensor.isha_prayer
+      selector:
+        entity:
+          filter: {domain: sensor, device_class: timestamp}
+
+variables:
+  azan_url: !input azan_url
+  fajr_azan_url: !input fajr_azan_url
+
+triggers:
+  - trigger: time
+    at: !input fajr_sensor
+    id: fajr
+  - trigger: time
+    at: !input dhuhr_sensor
+  - trigger: time
+    at: !input asr_sensor
+  - trigger: time
+    at: !input maghrib_sensor
+  - trigger: time
+    at: !input isha_sensor
+
+actions:
+  - action: media_player.volume_set
+    continue_on_error: true
+    target: !input media_player
+    data:
+      volume_level: !input volume
+  - action: media_player.play_media
+    target: !input media_player
+    data:
+      media_content_id: "{{ fajr_azan_url if trigger.id == 'fajr' and fajr_azan_url else azan_url }}"
+      media_content_type: music
+mode: single

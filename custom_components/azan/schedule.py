@@ -1,0 +1,58 @@
+"""Build and filter prayer events independently of Home Assistant."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Literal, TypedDict
+
+from .prayer_times import PRAYERS
+
+DEFAULT_REMINDER_MINUTES = 15
+
+
+class PrayerSettings(TypedDict, total=False):
+    """Settings used when building the automatic schedule."""
+
+    enabled: bool
+    reminder_enabled: bool
+    reminder_minutes: int
+
+
+@dataclass(frozen=True)
+class Event:
+    """A single reminder or azan occurrence."""
+
+    when: datetime
+    prayer: str
+    kind: Literal["reminder", "azan"]
+
+
+def reminder_time(when: datetime, minutes: int) -> datetime:
+    """Subtract elapsed minutes across time zone transitions."""
+    return (when.astimezone(UTC) - timedelta(minutes=minutes)).astimezone(when.tzinfo)
+
+
+def build_events(
+    times: dict[str, datetime], settings: dict[str, PrayerSettings],
+) -> list[Event]:
+    """Schedule enabled prayers and reminders in chronological order."""
+    events = []
+    for prayer in PRAYERS:
+        if prayer not in times:
+            continue
+        options = settings.get(prayer, {})
+        if not options.get("enabled", True):
+            continue
+        when = times[prayer]
+        minutes = options.get("reminder_minutes", DEFAULT_REMINDER_MINUTES)
+        if minutes > 0 and options.get("reminder_enabled", True):
+            events.append(Event(reminder_time(when, minutes), prayer, "reminder"))
+        events.append(Event(when, prayer, "azan"))
+    return sorted(events, key=lambda event: event.when.timestamp())
+
+
+def due_events(events: list[Event], after: datetime) -> list[Event]:
+    """Return events at or after the scheduling cutoff."""
+    cutoff = after.timestamp()
+    return [event for event in events if event.when.timestamp() >= cutoff]

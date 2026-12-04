@@ -1,0 +1,86 @@
+"""Set up the Azan custom integration and its Home Assistant actions."""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass, field
+
+import voluptuous as vol
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv
+
+from .const import CLIP_KINDS, DOMAIN
+from .coordinator import AzanConfigEntry, AzanCoordinator
+from .prayer_times import PRAYERS
+
+_PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.BUTTON]
+_PLAY_SCHEMA = vol.Schema({
+    vol.Required("prayer"): vol.In(PRAYERS),
+    vol.Required("kind"): vol.In(CLIP_KINDS),
+    vol.Optional("target"): vol.All(cv.ensure_list, [cv.entity_id], vol.Length(min=1)),
+})
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+@dataclass
+class Runtime:
+    """Shared service routing and cache coordination across entries."""
+
+    entries: dict[str, AzanCoordinator] = field(default_factory=dict)
+    manifest_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    """Register actions once for this integration domain."""
+    runtime = hass.data[DOMAIN] = Runtime()
+
+    async def play(call: ServiceCall) -> None:
+        targets = set(call.data["target"]) if "target" in call.data else None
+        coordinators = [
+            coordinator for coordinator in runtime.entries.values()
+            if any(targets is None or speaker["entity_id"] in targets
+                   for speaker in coordinator.speakers)
+        ]
+        if not coordinators:
+            raise ServiceValidationError("No configured Azan speakers match the request")
+        await asyncio.gather(*(
+            coordinator.async_play(call.data["prayer"], call.data["kind"], targets)
+            for coordinator in coordinators
+        ))
+
+    async def stop(call: ServiceCall) -> None:
+        await asyncio.gather(*(
+            coordinator.async_stop() for coordinator in runtime.entries.values()
+        ))
+
+    hass.services.async_register(DOMAIN, "play", play, schema=_PLAY_SCHEMA)
+    hass.services.async_register(DOMAIN, "stop", stop, schema=vol.Schema({}))
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: AzanConfigEntry) -> bool:
+    """Initialize playback and forward the entry to its entity platforms."""
+    runtime: Runtime = hass.data[DOMAIN]
+    coordinator = entry.runtime_data = AzanCoordinator(hass, entry, runtime.manifest_lock)
+    await coordinator.async_initialize()
+    await hass.config_entries.async_forward_entry_setups(entry, _PLATFORMS)
+    runtime.entries[entry.entry_id] = coordinator
+    entry.async_on_unload(entry.add_update_listener(_reload_entry))
+    coordinator.async_start()
+    return True
+
+
+async def _reload_entry(hass: HomeAssistant, entry: AzanConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: AzanConfigEntry) -> bool:
+    """Unload entities and release all timers and playback tasks for this entry."""
+    if not await hass.config_entries.async_unload_platforms(entry, _PLATFORMS):
+        return False
+    runtime: Runtime = hass.data[DOMAIN]
+    runtime.entries.pop(entry.entry_id, None)
+    await entry.runtime_data.async_close()
+    return True

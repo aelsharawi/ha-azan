@@ -1,0 +1,1532 @@
+[
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "egypt",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-01-15",
+  "times": {
+   "fajr": "05:21",
+   "sunrise": "06:52",
+   "dhuhr": "12:04",
+   "asr": "14:58",
+   "maghrib": "17:17",
+   "isha": "18:39"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "egypt",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-03-20",
+  "times": {
+   "fajr": "04:32",
+   "sunrise": "05:59",
+   "dhuhr": "12:03",
+   "asr": "15:30",
+   "maghrib": "18:06",
+   "isha": "19:24"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "egypt",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-06-21",
+  "times": {
+   "fajr": "04:08",
+   "sunrise": "05:54",
+   "dhuhr": "12:57",
+   "asr": "16:32",
+   "maghrib": "19:59",
+   "isha": "21:33"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "egypt",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-09-23",
+  "times": {
+   "fajr": "05:17",
+   "sunrise": "06:44",
+   "dhuhr": "12:47",
+   "asr": "16:14",
+   "maghrib": "18:51",
+   "isha": "20:08"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "egypt",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-12-04",
+  "times": {
+   "fajr": "05:04",
+   "sunrise": "06:36",
+   "dhuhr": "11:45",
+   "asr": "14:36",
+   "maghrib": "16:55",
+   "isha": "18:17"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "egypt",
+  "school": "hanafi",
+  "high_lat": "none",
+  "date": "2026-01-15",
+  "times": {
+   "fajr": "05:21",
+   "sunrise": "06:52",
+   "dhuhr": "12:04",
+   "asr": "15:40",
+   "maghrib": "17:17",
+   "isha": "18:39"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "egypt",
+  "school": "hanafi",
+  "high_lat": "none",
+  "date": "2026-03-20",
+  "times": {
+   "fajr": "04:32",
+   "sunrise": "05:59",
+   "dhuhr": "12:03",
+   "asr": "16:24",
+   "maghrib": "18:06",
+   "isha": "19:24"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "egypt",
+  "school": "hanafi",
+  "high_lat": "none",
+  "date": "2026-06-21",
+  "times": {
+   "fajr": "04:08",
+   "sunrise": "05:54",
+   "dhuhr": "12:57",
+   "asr": "17:50",
+   "maghrib": "19:59",
+   "isha": "21:33"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "egypt",
+  "school": "hanafi",
+  "high_lat": "none",
+  "date": "2026-09-23",
+  "times": {
+   "fajr": "05:17",
+   "sunrise": "06:44",
+   "dhuhr": "12:47",
+   "asr": "17:08",
+   "maghrib": "18:51",
+   "isha": "20:08"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "egypt",
+  "school": "hanafi",
+  "high_lat": "none",
+  "date": "2026-12-04",
+  "times": {
+   "fajr": "05:04",
+   "sunrise": "06:36",
+   "dhuhr": "11:45",
+   "asr": "15:18",
+   "maghrib": "16:55",
+   "isha": "18:17"
+  }
+ },
+ {
+  "city": "makkah",
+  "lat": 21.4225,
+  "lon": 39.8262,
+  "tz": "Asia/Riyadh",
+  "method": "makkah",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-01-15",
+  "times": {
+   "fajr": "05:41",
+   "sunrise": "07:01",
+   "dhuhr": "12:30",
+   "asr": "15:38",
+   "maghrib": "17:59",
+   "isha": "19:29"
+  }
+ },
+ {
+  "city": "makkah",
+  "lat": 21.4225,
+  "lon": 39.8262,
+  "tz": "Asia/Riyadh",
+  "method": "makkah",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-03-20",
+  "times": {
+   "fajr": "05:09",
+   "sunrise": "06:25",
+   "dhuhr": "12:28",
+   "asr": "15:53",
+   "maghrib": "18:32",
+   "isha": "20:02"
+  }
+ },
+ {
+  "city": "makkah",
+  "lat": 21.4225,
+  "lon": 39.8262,
+  "tz": "Asia/Riyadh",
+  "method": "makkah",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-06-21",
+  "times": {
+   "fajr": "04:11",
+   "sunrise": "05:39",
+   "dhuhr": "12:22",
+   "asr": "15:42",
+   "maghrib": "19:06",
+   "isha": "20:36"
+  }
+ },
+ {
+  "city": "makkah",
+  "lat": 21.4225,
+  "lon": 39.8262,
+  "tz": "Asia/Riyadh",
+  "method": "makkah",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-09-23",
+  "times": {
+   "fajr": "04:54",
+   "sunrise": "06:10",
+   "dhuhr": "12:13",
+   "asr": "15:38",
+   "maghrib": "18:16",
+   "isha": "19:46"
+  }
+ },
+ {
+  "city": "makkah",
+  "lat": 21.4225,
+  "lon": 39.8262,
+  "tz": "Asia/Riyadh",
+  "method": "makkah",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-12-04",
+  "times": {
+   "fajr": "05:23",
+   "sunrise": "06:44",
+   "dhuhr": "12:11",
+   "asr": "15:17",
+   "maghrib": "17:38",
+   "isha": "19:08"
+  }
+ },
+ {
+  "city": "london",
+  "lat": 51.5074,
+  "lon": -0.1278,
+  "tz": "Europe/London",
+  "method": "mwl",
+  "school": "shafi",
+  "high_lat": "angle based",
+  "date": "2026-01-15",
+  "times": {
+   "fajr": "05:59",
+   "sunrise": "08:00",
+   "dhuhr": "12:10",
+   "asr": "14:01",
+   "maghrib": "16:21",
+   "isha": "18:15"
+  }
+ },
+ {
+  "city": "london",
+  "lat": 51.5074,
+  "lon": -0.1278,
+  "tz": "Europe/London",
+  "method": "mwl",
+  "school": "shafi",
+  "high_lat": "angle based",
+  "date": "2026-03-20",
+  "times": {
+   "fajr": "04:10",
+   "sunrise": "06:03",
+   "dhuhr": "12:08",
+   "asr": "15:25",
+   "maghrib": "18:14",
+   "isha": "20:00"
+  }
+ },
+ {
+  "city": "london",
+  "lat": 51.5074,
+  "lon": -0.1278,
+  "tz": "Europe/London",
+  "method": "mwl",
+  "school": "shafi",
+  "high_lat": "angle based",
+  "date": "2026-06-21",
+  "times": {
+   "fajr": "02:31",
+   "sunrise": "04:43",
+   "dhuhr": "13:02",
+   "asr": "17:25",
+   "maghrib": "21:22",
+   "isha": "23:27"
+  }
+ },
+ {
+  "city": "london",
+  "lat": 51.5074,
+  "lon": -0.1278,
+  "tz": "Europe/London",
+  "method": "mwl",
+  "school": "shafi",
+  "high_lat": "angle based",
+  "date": "2026-09-23",
+  "times": {
+   "fajr": "04:54",
+   "sunrise": "06:48",
+   "dhuhr": "12:53",
+   "asr": "16:10",
+   "maghrib": "18:57",
+   "isha": "20:43"
+  }
+ },
+ {
+  "city": "london",
+  "lat": 51.5074,
+  "lon": -0.1278,
+  "tz": "Europe/London",
+  "method": "mwl",
+  "school": "shafi",
+  "high_lat": "angle based",
+  "date": "2026-12-04",
+  "times": {
+   "fajr": "05:45",
+   "sunrise": "07:48",
+   "dhuhr": "11:51",
+   "asr": "13:36",
+   "maghrib": "15:53",
+   "isha": "17:49"
+  }
+ },
+ {
+  "city": "london",
+  "lat": 51.5074,
+  "lon": -0.1278,
+  "tz": "Europe/London",
+  "method": "mwl",
+  "school": "hanafi",
+  "high_lat": "middle of the night",
+  "date": "2026-01-15",
+  "times": {
+   "fajr": "05:59",
+   "sunrise": "08:00",
+   "dhuhr": "12:10",
+   "asr": "14:33",
+   "maghrib": "16:21",
+   "isha": "18:15"
+  }
+ },
+ {
+  "city": "london",
+  "lat": 51.5074,
+  "lon": -0.1278,
+  "tz": "Europe/London",
+  "method": "mwl",
+  "school": "hanafi",
+  "high_lat": "middle of the night",
+  "date": "2026-03-20",
+  "times": {
+   "fajr": "04:10",
+   "sunrise": "06:03",
+   "dhuhr": "12:08",
+   "asr": "16:15",
+   "maghrib": "18:14",
+   "isha": "20:00"
+  }
+ },
+ {
+  "city": "london",
+  "lat": 51.5074,
+  "lon": -0.1278,
+  "tz": "Europe/London",
+  "method": "mwl",
+  "school": "hanafi",
+  "high_lat": "middle of the night",
+  "date": "2026-06-21",
+  "times": {
+   "fajr": "01:02",
+   "sunrise": "04:43",
+   "dhuhr": "13:02",
+   "asr": "18:40",
+   "maghrib": "21:22",
+   "isha": "01:02"
+  }
+ },
+ {
+  "city": "london",
+  "lat": 51.5074,
+  "lon": -0.1278,
+  "tz": "Europe/London",
+  "method": "mwl",
+  "school": "hanafi",
+  "high_lat": "middle of the night",
+  "date": "2026-09-23",
+  "times": {
+   "fajr": "04:54",
+   "sunrise": "06:48",
+   "dhuhr": "12:53",
+   "asr": "16:59",
+   "maghrib": "18:57",
+   "isha": "20:43"
+  }
+ },
+ {
+  "city": "london",
+  "lat": 51.5074,
+  "lon": -0.1278,
+  "tz": "Europe/London",
+  "method": "mwl",
+  "school": "hanafi",
+  "high_lat": "middle of the night",
+  "date": "2026-12-04",
+  "times": {
+   "fajr": "05:45",
+   "sunrise": "07:48",
+   "dhuhr": "11:51",
+   "asr": "14:07",
+   "maghrib": "15:53",
+   "isha": "17:49"
+  }
+ },
+ {
+  "city": "new_york",
+  "lat": 40.7128,
+  "lon": -74.006,
+  "tz": "America/New_York",
+  "method": "isna",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-01-15",
+  "times": {
+   "fajr": "05:58",
+   "sunrise": "07:18",
+   "dhuhr": "12:06",
+   "asr": "14:34",
+   "maghrib": "16:53",
+   "isha": "18:14"
+  }
+ },
+ {
+  "city": "new_york",
+  "lat": 40.7128,
+  "lon": -74.006,
+  "tz": "America/New_York",
+  "method": "isna",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-03-20",
+  "times": {
+   "fajr": "05:44",
+   "sunrise": "06:59",
+   "dhuhr": "13:03",
+   "asr": "16:29",
+   "maghrib": "19:08",
+   "isha": "20:24"
+  }
+ },
+ {
+  "city": "new_york",
+  "lat": 40.7128,
+  "lon": -74.006,
+  "tz": "America/New_York",
+  "method": "isna",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-06-21",
+  "times": {
+   "fajr": "03:45",
+   "sunrise": "05:25",
+   "dhuhr": "12:58",
+   "asr": "16:58",
+   "maghrib": "20:31",
+   "isha": "22:11"
+  }
+ },
+ {
+  "city": "new_york",
+  "lat": 40.7128,
+  "lon": -74.006,
+  "tz": "America/New_York",
+  "method": "isna",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-09-23",
+  "times": {
+   "fajr": "05:29",
+   "sunrise": "06:45",
+   "dhuhr": "12:48",
+   "asr": "16:13",
+   "maghrib": "18:51",
+   "isha": "20:07"
+  }
+ },
+ {
+  "city": "new_york",
+  "lat": 40.7128,
+  "lon": -74.006,
+  "tz": "America/New_York",
+  "method": "isna",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-12-04",
+  "times": {
+   "fajr": "05:42",
+   "sunrise": "07:04",
+   "dhuhr": "11:46",
+   "asr": "14:10",
+   "maghrib": "16:29",
+   "isha": "17:50"
+  }
+ },
+ {
+  "city": "jakarta",
+  "lat": -6.2088,
+  "lon": 106.8456,
+  "tz": "Asia/Jakarta",
+  "method": "kemenag",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-01-15",
+  "times": {
+   "fajr": "04:25",
+   "sunrise": "05:49",
+   "dhuhr": "12:02",
+   "asr": "15:27",
+   "maghrib": "18:15",
+   "isha": "19:30"
+  }
+ },
+ {
+  "city": "jakarta",
+  "lat": -6.2088,
+  "lon": 106.8456,
+  "tz": "Asia/Jakarta",
+  "method": "kemenag",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-03-20",
+  "times": {
+   "fajr": "04:40",
+   "sunrise": "05:57",
+   "dhuhr": "12:00",
+   "asr": "15:11",
+   "maghrib": "18:03",
+   "isha": "19:13"
+  }
+ },
+ {
+  "city": "jakarta",
+  "lat": -6.2088,
+  "lon": 106.8456,
+  "tz": "Asia/Jakarta",
+  "method": "kemenag",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-06-21",
+  "times": {
+   "fajr": "04:38",
+   "sunrise": "06:01",
+   "dhuhr": "11:54",
+   "asr": "15:16",
+   "maghrib": "17:47",
+   "isha": "19:02"
+  }
+ },
+ {
+  "city": "jakarta",
+  "lat": -6.2088,
+  "lon": 106.8456,
+  "tz": "Asia/Jakarta",
+  "method": "kemenag",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-09-23",
+  "times": {
+   "fajr": "04:25",
+   "sunrise": "05:42",
+   "dhuhr": "11:45",
+   "asr": "14:56",
+   "maghrib": "17:48",
+   "isha": "18:58"
+  }
+ },
+ {
+  "city": "jakarta",
+  "lat": -6.2088,
+  "lon": 106.8456,
+  "tz": "Asia/Jakarta",
+  "method": "kemenag",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-12-04",
+  "times": {
+   "fajr": "04:04",
+   "sunrise": "05:29",
+   "dhuhr": "11:43",
+   "asr": "15:09",
+   "maghrib": "17:57",
+   "isha": "19:12"
+  }
+ },
+ {
+  "city": "istanbul",
+  "lat": 41.0082,
+  "lon": 28.9784,
+  "tz": "Europe/Istanbul",
+  "method": "turkey",
+  "school": "hanafi",
+  "high_lat": "none",
+  "date": "2026-01-15",
+  "times": {
+   "fajr": "06:50",
+   "sunrise": "08:20",
+   "dhuhr": "13:18",
+   "asr": "16:23",
+   "maghrib": "18:07",
+   "isha": "19:32"
+  }
+ },
+ {
+  "city": "istanbul",
+  "lat": 41.0082,
+  "lon": 28.9784,
+  "tz": "Europe/Istanbul",
+  "method": "turkey",
+  "school": "hanafi",
+  "high_lat": "none",
+  "date": "2026-03-20",
+  "times": {
+   "fajr": "05:36",
+   "sunrise": "07:01",
+   "dhuhr": "13:17",
+   "asr": "17:32",
+   "maghrib": "19:23",
+   "isha": "20:43"
+  }
+ },
+ {
+  "city": "istanbul",
+  "lat": 41.0082,
+  "lon": 28.9784,
+  "tz": "Europe/Istanbul",
+  "method": "turkey",
+  "school": "hanafi",
+  "high_lat": "none",
+  "date": "2026-06-21",
+  "times": {
+   "fajr": "03:24",
+   "sunrise": "05:25",
+   "dhuhr": "13:11",
+   "asr": "18:25",
+   "maghrib": "20:47",
+   "isha": "22:38"
+  }
+ },
+ {
+  "city": "istanbul",
+  "lat": 41.0082,
+  "lon": 28.9784,
+  "tz": "Europe/Istanbul",
+  "method": "turkey",
+  "school": "hanafi",
+  "high_lat": "none",
+  "date": "2026-09-23",
+  "times": {
+   "fajr": "05:20",
+   "sunrise": "06:45",
+   "dhuhr": "13:01",
+   "asr": "17:17",
+   "maghrib": "19:07",
+   "isha": "20:27"
+  }
+ },
+ {
+  "city": "istanbul",
+  "lat": 41.0082,
+  "lon": 28.9784,
+  "tz": "Europe/Istanbul",
+  "method": "turkey",
+  "school": "hanafi",
+  "high_lat": "none",
+  "date": "2026-12-04",
+  "times": {
+   "fajr": "06:34",
+   "sunrise": "08:05",
+   "dhuhr": "12:59",
+   "asr": "15:59",
+   "maghrib": "17:43",
+   "isha": "19:09"
+  }
+ },
+ {
+  "city": "dubai",
+  "lat": 25.2048,
+  "lon": 55.2708,
+  "tz": "Asia/Dubai",
+  "method": "dubai",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-01-15",
+  "times": {
+   "fajr": "05:45",
+   "sunrise": "07:06",
+   "dhuhr": "12:31",
+   "asr": "15:30",
+   "maghrib": "17:54",
+   "isha": "19:12"
+  }
+ },
+ {
+  "city": "dubai",
+  "lat": 25.2048,
+  "lon": 55.2708,
+  "tz": "Asia/Dubai",
+  "method": "dubai",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-03-20",
+  "times": {
+   "fajr": "05:06",
+   "sunrise": "06:23",
+   "dhuhr": "12:29",
+   "asr": "15:53",
+   "maghrib": "18:33",
+   "isha": "19:47"
+  }
+ },
+ {
+  "city": "dubai",
+  "lat": 25.2048,
+  "lon": 55.2708,
+  "tz": "Asia/Dubai",
+  "method": "dubai",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-06-21",
+  "times": {
+   "fajr": "03:59",
+   "sunrise": "05:29",
+   "dhuhr": "12:24",
+   "asr": "15:43",
+   "maghrib": "19:15",
+   "isha": "20:43"
+  }
+ },
+ {
+  "city": "dubai",
+  "lat": 25.2048,
+  "lon": 55.2708,
+  "tz": "Asia/Dubai",
+  "method": "dubai",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-09-23",
+  "times": {
+   "fajr": "04:51",
+   "sunrise": "06:08",
+   "dhuhr": "12:14",
+   "asr": "15:38",
+   "maghrib": "18:17",
+   "isha": "19:32"
+  }
+ },
+ {
+  "city": "dubai",
+  "lat": 25.2048,
+  "lon": 55.2708,
+  "tz": "Asia/Dubai",
+  "method": "dubai",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-12-04",
+  "times": {
+   "fajr": "05:27",
+   "sunrise": "06:49",
+   "dhuhr": "12:12",
+   "asr": "15:09",
+   "maghrib": "17:32",
+   "isha": "18:51"
+  }
+ },
+ {
+  "city": "dubai",
+  "lat": 25.2048,
+  "lon": 55.2708,
+  "tz": "Asia/Dubai",
+  "method": "gulf",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-01-15",
+  "times": {
+   "fajr": "05:39",
+   "sunrise": "07:06",
+   "dhuhr": "12:28",
+   "asr": "15:30",
+   "maghrib": "17:51",
+   "isha": "19:21"
+  }
+ },
+ {
+  "city": "dubai",
+  "lat": 25.2048,
+  "lon": 55.2708,
+  "tz": "Asia/Dubai",
+  "method": "gulf",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-03-20",
+  "times": {
+   "fajr": "05:00",
+   "sunrise": "06:23",
+   "dhuhr": "12:26",
+   "asr": "15:53",
+   "maghrib": "18:30",
+   "isha": "20:00"
+  }
+ },
+ {
+  "city": "dubai",
+  "lat": 25.2048,
+  "lon": 55.2708,
+  "tz": "Asia/Dubai",
+  "method": "gulf",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-06-21",
+  "times": {
+   "fajr": "03:51",
+   "sunrise": "05:29",
+   "dhuhr": "12:21",
+   "asr": "15:43",
+   "maghrib": "19:12",
+   "isha": "20:42"
+  }
+ },
+ {
+  "city": "dubai",
+  "lat": 25.2048,
+  "lon": 55.2708,
+  "tz": "Asia/Dubai",
+  "method": "gulf",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-09-23",
+  "times": {
+   "fajr": "04:45",
+   "sunrise": "06:08",
+   "dhuhr": "12:11",
+   "asr": "15:38",
+   "maghrib": "18:14",
+   "isha": "19:44"
+  }
+ },
+ {
+  "city": "dubai",
+  "lat": 25.2048,
+  "lon": 55.2708,
+  "tz": "Asia/Dubai",
+  "method": "gulf",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-12-04",
+  "times": {
+   "fajr": "05:21",
+   "sunrise": "06:49",
+   "dhuhr": "12:09",
+   "asr": "15:09",
+   "maghrib": "17:29",
+   "isha": "18:59"
+  }
+ },
+ {
+  "city": "karachi",
+  "lat": 24.8607,
+  "lon": 67.0011,
+  "tz": "Asia/Karachi",
+  "method": "karachi",
+  "school": "hanafi",
+  "high_lat": "none",
+  "date": "2026-01-15",
+  "times": {
+   "fajr": "05:58",
+   "sunrise": "07:19",
+   "dhuhr": "12:41",
+   "asr": "16:28",
+   "maghrib": "18:04",
+   "isha": "19:24"
+  }
+ },
+ {
+  "city": "karachi",
+  "lat": 24.8607,
+  "lon": 67.0011,
+  "tz": "Asia/Karachi",
+  "method": "karachi",
+  "school": "hanafi",
+  "high_lat": "none",
+  "date": "2026-03-20",
+  "times": {
+   "fajr": "05:20",
+   "sunrise": "06:36",
+   "dhuhr": "12:40",
+   "asr": "17:01",
+   "maghrib": "18:43",
+   "isha": "19:59"
+  }
+ },
+ {
+  "city": "karachi",
+  "lat": 24.8607,
+  "lon": 67.0011,
+  "tz": "Asia/Karachi",
+  "method": "karachi",
+  "school": "hanafi",
+  "high_lat": "none",
+  "date": "2026-06-21",
+  "times": {
+   "fajr": "04:14",
+   "sunrise": "05:43",
+   "dhuhr": "12:34",
+   "asr": "17:16",
+   "maghrib": "19:24",
+   "isha": "20:53"
+  }
+ },
+ {
+  "city": "karachi",
+  "lat": 24.8607,
+  "lon": 67.0011,
+  "tz": "Asia/Karachi",
+  "method": "karachi",
+  "school": "hanafi",
+  "high_lat": "none",
+  "date": "2026-09-23",
+  "times": {
+   "fajr": "05:05",
+   "sunrise": "06:21",
+   "dhuhr": "12:24",
+   "asr": "16:46",
+   "maghrib": "18:28",
+   "isha": "19:44"
+  }
+ },
+ {
+  "city": "karachi",
+  "lat": 24.8607,
+  "lon": 67.0011,
+  "tz": "Asia/Karachi",
+  "method": "karachi",
+  "school": "hanafi",
+  "high_lat": "none",
+  "date": "2026-12-04",
+  "times": {
+   "fajr": "05:41",
+   "sunrise": "07:02",
+   "dhuhr": "12:22",
+   "asr": "16:07",
+   "maghrib": "17:42",
+   "isha": "19:03"
+  }
+ },
+ {
+  "city": "oslo",
+  "lat": 59.9139,
+  "lon": 10.7522,
+  "tz": "Europe/Oslo",
+  "method": "mwl",
+  "school": "shafi",
+  "high_lat": "one seventh",
+  "date": "2026-01-15",
+  "times": {
+   "fajr": "06:36",
+   "sunrise": "09:04",
+   "dhuhr": "12:26",
+   "asr": "13:35",
+   "maghrib": "15:50",
+   "isha": "18:17"
+  }
+ },
+ {
+  "city": "oslo",
+  "lat": 59.9139,
+  "lon": 10.7522,
+  "tz": "Europe/Oslo",
+  "method": "mwl",
+  "school": "shafi",
+  "high_lat": "one seventh",
+  "date": "2026-03-20",
+  "times": {
+   "fajr": "04:38",
+   "sunrise": "06:19",
+   "dhuhr": "12:24",
+   "asr": "15:31",
+   "maghrib": "18:31",
+   "isha": "20:12"
+  }
+ },
+ {
+  "city": "oslo",
+  "lat": 59.9139,
+  "lon": 10.7522,
+  "tz": "Europe/Oslo",
+  "method": "mwl",
+  "school": "shafi",
+  "high_lat": "one seventh",
+  "date": "2026-06-21",
+  "times": {
+   "fajr": "03:10",
+   "sunrise": "03:54",
+   "dhuhr": "13:19",
+   "asr": "18:00",
+   "maghrib": "22:44",
+   "isha": "23:28"
+  }
+ },
+ {
+  "city": "oslo",
+  "lat": 59.9139,
+  "lon": 10.7522,
+  "tz": "Europe/Oslo",
+  "method": "mwl",
+  "school": "shafi",
+  "high_lat": "one seventh",
+  "date": "2026-09-23",
+  "times": {
+   "fajr": "05:22",
+   "sunrise": "07:03",
+   "dhuhr": "13:09",
+   "asr": "16:15",
+   "maghrib": "19:14",
+   "isha": "20:55"
+  }
+ },
+ {
+  "city": "oslo",
+  "lat": 59.9139,
+  "lon": 10.7522,
+  "tz": "Europe/Oslo",
+  "method": "mwl",
+  "school": "shafi",
+  "high_lat": "one seventh",
+  "date": "2026-12-04",
+  "times": {
+   "fajr": "06:25",
+   "sunrise": "08:57",
+   "dhuhr": "12:07",
+   "asr": "13:08",
+   "maghrib": "15:17",
+   "isha": "17:48"
+  }
+ },
+ {
+  "city": "oslo",
+  "lat": 59.9139,
+  "lon": 10.7522,
+  "tz": "Europe/Oslo",
+  "method": "mwl",
+  "school": "shafi",
+  "high_lat": "angle based",
+  "date": "2026-01-15",
+  "times": {
+   "fajr": "06:28",
+   "sunrise": "09:04",
+   "dhuhr": "12:26",
+   "asr": "13:35",
+   "maghrib": "15:50",
+   "isha": "18:18"
+  }
+ },
+ {
+  "city": "oslo",
+  "lat": 59.9139,
+  "lon": 10.7522,
+  "tz": "Europe/Oslo",
+  "method": "mwl",
+  "school": "shafi",
+  "high_lat": "angle based",
+  "date": "2026-03-20",
+  "times": {
+   "fajr": "03:54",
+   "sunrise": "06:19",
+   "dhuhr": "12:24",
+   "asr": "15:31",
+   "maghrib": "18:31",
+   "isha": "20:47"
+  }
+ },
+ {
+  "city": "oslo",
+  "lat": 59.9139,
+  "lon": 10.7522,
+  "tz": "Europe/Oslo",
+  "method": "mwl",
+  "school": "shafi",
+  "high_lat": "angle based",
+  "date": "2026-06-21",
+  "times": {
+   "fajr": "02:21",
+   "sunrise": "03:54",
+   "dhuhr": "13:19",
+   "asr": "18:00",
+   "maghrib": "22:44",
+   "isha": "00:12"
+  }
+ },
+ {
+  "city": "oslo",
+  "lat": 59.9139,
+  "lon": 10.7522,
+  "tz": "Europe/Oslo",
+  "method": "mwl",
+  "school": "shafi",
+  "high_lat": "angle based",
+  "date": "2026-09-23",
+  "times": {
+   "fajr": "04:38",
+   "sunrise": "07:03",
+   "dhuhr": "13:09",
+   "asr": "16:15",
+   "maghrib": "19:14",
+   "isha": "21:30"
+  }
+ },
+ {
+  "city": "oslo",
+  "lat": 59.9139,
+  "lon": 10.7522,
+  "tz": "Europe/Oslo",
+  "method": "mwl",
+  "school": "shafi",
+  "high_lat": "angle based",
+  "date": "2026-12-04",
+  "times": {
+   "fajr": "06:16",
+   "sunrise": "08:57",
+   "dhuhr": "12:07",
+   "asr": "13:08",
+   "maghrib": "15:17",
+   "isha": "17:49"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "kuwait",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-01-15",
+  "times": {
+   "fajr": "05:28",
+   "sunrise": "06:52",
+   "dhuhr": "12:04",
+   "asr": "14:58",
+   "maghrib": "17:17",
+   "isha": "18:39"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "kuwait",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-03-20",
+  "times": {
+   "fajr": "04:39",
+   "sunrise": "05:59",
+   "dhuhr": "12:03",
+   "asr": "15:30",
+   "maghrib": "18:06",
+   "isha": "19:24"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "kuwait",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-06-21",
+  "times": {
+   "fajr": "04:18",
+   "sunrise": "05:54",
+   "dhuhr": "12:57",
+   "asr": "16:32",
+   "maghrib": "19:59",
+   "isha": "21:33"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "kuwait",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-09-23",
+  "times": {
+   "fajr": "05:24",
+   "sunrise": "06:44",
+   "dhuhr": "12:47",
+   "asr": "16:14",
+   "maghrib": "18:51",
+   "isha": "20:08"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "kuwait",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-12-04",
+  "times": {
+   "fajr": "05:11",
+   "sunrise": "06:36",
+   "dhuhr": "11:45",
+   "asr": "14:36",
+   "maghrib": "16:55",
+   "isha": "18:17"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "qatar",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-01-15",
+  "times": {
+   "fajr": "05:28",
+   "sunrise": "06:52",
+   "dhuhr": "12:04",
+   "asr": "14:58",
+   "maghrib": "17:17",
+   "isha": "18:47"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "qatar",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-03-20",
+  "times": {
+   "fajr": "04:39",
+   "sunrise": "05:59",
+   "dhuhr": "12:03",
+   "asr": "15:30",
+   "maghrib": "18:06",
+   "isha": "19:36"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "qatar",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-06-21",
+  "times": {
+   "fajr": "04:18",
+   "sunrise": "05:54",
+   "dhuhr": "12:57",
+   "asr": "16:32",
+   "maghrib": "19:59",
+   "isha": "21:29"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "qatar",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-09-23",
+  "times": {
+   "fajr": "05:24",
+   "sunrise": "06:44",
+   "dhuhr": "12:47",
+   "asr": "16:14",
+   "maghrib": "18:51",
+   "isha": "20:21"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "qatar",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-12-04",
+  "times": {
+   "fajr": "05:11",
+   "sunrise": "06:36",
+   "dhuhr": "11:45",
+   "asr": "14:36",
+   "maghrib": "16:55",
+   "isha": "18:25"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "singapore",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-01-15",
+  "times": {
+   "fajr": "05:18",
+   "sunrise": "06:52",
+   "dhuhr": "12:04",
+   "asr": "14:58",
+   "maghrib": "17:17",
+   "isha": "18:41"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "singapore",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-03-20",
+  "times": {
+   "fajr": "04:30",
+   "sunrise": "05:59",
+   "dhuhr": "12:03",
+   "asr": "15:30",
+   "maghrib": "18:06",
+   "isha": "19:26"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "singapore",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-06-21",
+  "times": {
+   "fajr": "04:05",
+   "sunrise": "05:54",
+   "dhuhr": "12:57",
+   "asr": "16:32",
+   "maghrib": "19:59",
+   "isha": "21:36"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "singapore",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-09-23",
+  "times": {
+   "fajr": "05:15",
+   "sunrise": "06:44",
+   "dhuhr": "12:47",
+   "asr": "16:14",
+   "maghrib": "18:51",
+   "isha": "20:10"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "singapore",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-12-04",
+  "times": {
+   "fajr": "05:01",
+   "sunrise": "06:36",
+   "dhuhr": "11:45",
+   "asr": "14:36",
+   "maghrib": "16:55",
+   "isha": "18:20"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "tehran",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-01-15",
+  "times": {
+   "fajr": "05:29",
+   "sunrise": "06:52",
+   "dhuhr": "12:04",
+   "asr": "14:58",
+   "maghrib": "17:36",
+   "isha": "18:22"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "tehran",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-03-20",
+  "times": {
+   "fajr": "04:41",
+   "sunrise": "05:59",
+   "dhuhr": "12:03",
+   "asr": "15:30",
+   "maghrib": "18:23",
+   "isha": "19:07"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "tehran",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-06-21",
+  "times": {
+   "fajr": "04:20",
+   "sunrise": "05:54",
+   "dhuhr": "12:57",
+   "asr": "16:32",
+   "maghrib": "20:19",
+   "isha": "21:12"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "tehran",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-09-23",
+  "times": {
+   "fajr": "05:25",
+   "sunrise": "06:44",
+   "dhuhr": "12:47",
+   "asr": "16:14",
+   "maghrib": "19:08",
+   "isha": "19:52"
+  }
+ },
+ {
+  "city": "cairo",
+  "lat": 30.0444,
+  "lon": 31.2357,
+  "tz": "Africa/Cairo",
+  "method": "tehran",
+  "school": "shafi",
+  "high_lat": "none",
+  "date": "2026-12-04",
+  "times": {
+   "fajr": "05:12",
+   "sunrise": "06:36",
+   "dhuhr": "11:45",
+   "asr": "14:36",
+   "maghrib": "17:13",
+   "isha": "18:00"
+  }
+ }
+]

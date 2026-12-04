@@ -1,0 +1,223 @@
+{
+  "title": "الأذان",
+  "config": {
+    "step": {
+      "user": {
+        "title": "الموقع",
+        "description": "اختر الموقع وطريقة حساب مواقيت الصلاة.",
+        "data": {
+          "name": "الاسم",
+          "latitude": "خط العرض",
+          "longitude": "خط الطول",
+          "time_zone": "المنطقة الزمنية",
+          "method": "طريقة الحساب",
+          "school": "مذهب حساب العصر",
+          "high_lat": "قاعدة خطوط العرض العليا"
+        }
+      },
+      "custom": {
+        "title": "الزوايا المخصصة",
+        "description": "اضبط زاوية انخفاض الشمس لحساب وقتي الفجر والعشاء.",
+        "data": {
+          "fajr_angle": "زاوية الفجر بالدرجات",
+          "isha_angle": "زاوية العشاء بالدرجات"
+        }
+      }
+    },
+    "error": {
+      "invalid_time_zone": "أدخل اسم منطقة زمنية معتمدة مثل «أفريقيا/القاهرة» بصيغته الرسمية."
+    },
+    "abort": {
+      "already_configured": "الأذان مُعدّ بالفعل لهذه الإحداثيات."
+    }
+  },
+  "options": {
+    "step": {
+      "audio": {
+        "title": "التسجيلات",
+        "description": "أدخل رابطًا أو مسار ملف داخل مجلد الويب في هوم أسيستنت. اترك الحقل فارغًا لتخطي المقطع.",
+        "data": {
+          "fajr_azan_source": "أذان الفجر",
+          "fajr_reminder_source": "تذكير الفجر",
+          "fajr_dua_source": "دعاء الفجر",
+          "dhuhr_azan_source": "أذان الظهر",
+          "dhuhr_reminder_source": "تذكير الظهر",
+          "dhuhr_dua_source": "دعاء الظهر",
+          "asr_azan_source": "أذان العصر",
+          "asr_reminder_source": "تذكير العصر",
+          "asr_dua_source": "دعاء العصر",
+          "maghrib_azan_source": "أذان المغرب",
+          "maghrib_reminder_source": "تذكير المغرب",
+          "maghrib_dua_source": "دعاء المغرب",
+          "isha_azan_source": "أذان العشاء",
+          "isha_reminder_source": "تذكير العشاء",
+          "isha_dua_source": "دعاء العشاء"
+        }
+      },
+      "speakers": {
+        "title": "مكبرات الصوت",
+        "description": "اختر مشغلات الوسائط واضبط مهلة الانتظار واستعادة مستوى الصوت.",
+        "data": {
+          "speaker_entities": "مشغلات الوسائط",
+          "wait_for_speaker_seconds": "مهلة انتظار المكبر غير المتصل بالثواني",
+          "restore_volume": "استعادة مستوى الصوت الأصلي",
+          "notify_service": "إجراء الإشعار عند التعذر",
+          "external_base_url": "عنوان آمن وعام لأجهزة إيكو"
+        }
+      },
+      "speaker": {
+        "title": "إعدادات مكبر الصوت",
+        "description": "اختر نوع التشغيل ومستوى الصوت الاختياري للمشغل {entity}.",
+        "data": {
+          "type": "نوع التشغيل",
+          "volume_override": "مستوى صوت خاص بالمكبر"
+        }
+      },
+      "timing": {
+        "title": "مواقيت الصلاة ومستوى الصوت",
+        "description": "اضبط مهلة التذكير على صفر لتعطيله. يُضاف فرق الدقائق إلى الوقت المحسوب.",
+        "data": {
+          "fajr_offset": "فرق توقيت الفجر بالدقائق",
+          "fajr_reminder_minutes": "مهلة تذكير الفجر بالدقائق",
+          "fajr_volume": "مستوى صوت الفجر",
+          "dhuhr_offset": "فرق توقيت الظهر بالدقائق",
+          "dhuhr_reminder_minutes": "مهلة تذكير الظهر بالدقائق",
+          "dhuhr_volume": "مستوى صوت الظهر",
+          "asr_offset": "فرق توقيت العصر بالدقائق",
+          "asr_reminder_minutes": "مهلة تذكير العصر بالدقائق",
+          "asr_volume": "مستوى صوت العصر",
+          "maghrib_offset": "فرق توقيت المغرب بالدقائق",
+          "maghrib_reminder_minutes": "مهلة تذكير المغرب بالدقائق",
+          "maghrib_volume": "مستوى صوت المغرب",
+          "isha_offset": "فرق توقيت العشاء بالدقائق",
+          "isha_reminder_minutes": "مهلة تذكير العشاء بالدقائق",
+          "isha_volume": "مستوى صوت العشاء"
+        }
+      }
+    },
+    "error": {
+      "invalid_source": "أدخل رابط ويب أو مسار تسجيل داخل مجلد الويب.",
+      "invalid_external_url": "أدخل عنوان ويب آمنًا دون بيانات تسجيل دخول أو معاملات إضافية.",
+      "invalid_notify_service": "أدخل إجراء إشعار صالحًا لتطبيق الهاتف مثلًا."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "fajr": {
+        "name": "الفجر"
+      },
+      "dhuhr": {
+        "name": "الظهر"
+      },
+      "asr": {
+        "name": "العصر"
+      },
+      "maghrib": {
+        "name": "المغرب"
+      },
+      "isha": {
+        "name": "العشاء"
+      },
+      "sunrise": {
+        "name": "الشروق"
+      },
+      "next_prayer": {
+        "name": "الصلاة القادمة",
+        "state_attributes": {
+          "next_prayer": {
+            "name": "الصلاة القادمة",
+            "state": {
+              "fajr": "الفجر",
+              "dhuhr": "الظهر",
+              "asr": "العصر",
+              "maghrib": "المغرب",
+              "isha": "العشاء"
+            }
+          },
+          "next_time": {
+            "name": "الوقت القادم"
+          }
+        }
+      }
+    },
+    "switch": {
+      "mute": {
+        "name": "كتم الأذان للسفر أو لليوم"
+      },
+      "fajr_azan": {
+        "name": "أذان الفجر"
+      },
+      "fajr_reminder": {
+        "name": "تذكير الفجر"
+      },
+      "dhuhr_azan": {
+        "name": "أذان الظهر"
+      },
+      "dhuhr_reminder": {
+        "name": "تذكير الظهر"
+      },
+      "asr_azan": {
+        "name": "أذان العصر"
+      },
+      "asr_reminder": {
+        "name": "تذكير العصر"
+      },
+      "maghrib_azan": {
+        "name": "أذان المغرب"
+      },
+      "maghrib_reminder": {
+        "name": "تذكير المغرب"
+      },
+      "isha_azan": {
+        "name": "أذان العشاء"
+      },
+      "isha_reminder": {
+        "name": "تذكير العشاء"
+      }
+    },
+    "button": {
+      "stop": {
+        "name": "إيقاف التشغيل"
+      },
+      "test_fajr": {
+        "name": "اختبار أذان الفجر"
+      },
+      "test_dhuhr": {
+        "name": "اختبار أذان الظهر"
+      },
+      "test_asr": {
+        "name": "اختبار أذان العصر"
+      },
+      "test_maghrib": {
+        "name": "اختبار أذان المغرب"
+      },
+      "test_isha": {
+        "name": "اختبار أذان العشاء"
+      }
+    }
+  },
+  "services": {
+    "play": {
+      "name": "تشغيل تسجيل",
+      "description": "شغّل تسجيلًا على مكبرات مختارة أو على جميع المكبرات المُعدّة.",
+      "fields": {
+        "prayer": {
+          "name": "الصلاة",
+          "description": "اختر الصلاة المرتبطة بالتسجيل."
+        },
+        "kind": {
+          "name": "التسجيل",
+          "description": "اختر الأذان أو التذكير أو الدعاء."
+        },
+        "target": {
+          "name": "مكبرات الصوت",
+          "description": "اترك الحقل فارغًا للتشغيل على جميع المكبرات المُعدّة."
+        }
+      }
+    },
+    "stop": {
+      "name": "إيقاف التشغيل",
+      "description": "أوقف تشغيل الأذان وألغِ المقاطع المنتظرة."
+    }
+  }
+}

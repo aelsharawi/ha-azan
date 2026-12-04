@@ -1,0 +1,28 @@
+play:
+  fields:
+    prayer:
+      required: true
+      selector:
+        select:
+          options:
+            - fajr
+            - dhuhr
+            - asr
+            - maghrib
+            - isha
+    kind:
+      required: true
+      example: azan
+      selector:
+        select:
+          options:
+            - azan
+            - reminder
+            - dua
+    target:
+      selector:
+        entity:
+          filter:
+            - domain: media_player
+          multiple: true
+stop: {}
