@@ -69,6 +69,9 @@ async def test_options_detect_alexa(hass):
     )
     options = hass.config_entries.options
     form = await options.async_init(entry.entry_id)
+    assert form["type"] == FlowResultType.MENU
+    assert form["menu_options"] == ["settings", "recitations"]
+    form = await options.async_configure(form["flow_id"], {"next_step_id": "settings"})
     assert form["step_id"] == "audio"
     form = await options.async_configure(form["flow_id"], {"fajr_azan_source": "/local/fajr.mp3"})
     assert form["step_id"] == "speakers"
@@ -95,4 +98,62 @@ async def test_options_detect_alexa(hass):
     ]
     assert result["data"]["fajr_azan_source"] == "/local/fajr.mp3"
     assert result["data"]["fajr_reminder_minutes"] == 0
+    assert result["data"]["recitation_volume"] == 0.4
     assert {key: entry.options[key] for key in ramadan} == ramadan
+
+
+async def test_recitation_options(hass):
+    entry = MockConfigEntry(domain="azan", title="Cairo", data=LOCATION)
+    entry.add_to_hass(hass)
+    options = hass.config_entries.options
+    flow = await options.async_init(entry.entry_id)
+    flow_id = flow["flow_id"]
+    menu = await options.async_configure(flow_id, {"next_step_id": "recitations"})
+    assert menu["type"] == FlowResultType.MENU
+    assert menu["step_id"] == "recitations"
+    await options.async_configure(flow_id, {"next_step_id": "add_preset"})
+    form = await options.async_configure(flow_id, {"preset": "kahf"})
+    assert form["step_id"] == "recitation_form"
+    suggested = {str(key): key.description["suggested_value"]
+                 for key in form["data_schema"].schema if key.description}
+    assert suggested["name"] == "Surat Al-Kahf"
+    assert suggested["time"] == "10:00:00"
+    assert suggested["weekdays"] == ["4"]
+    preset = {"name": "Surat Al-Kahf", "trigger": "time", "time": "10:00:00", "weekdays": ["4"]}
+    form = await options.async_configure(flow_id, preset)
+    assert form["errors"] == {"source": "invalid_source"}
+    await options.async_configure(flow_id, {
+        **preset, "source": "https://recording.example.test/kahf.mp3",
+    })
+
+    await options.async_configure(flow_id, {"next_step_id": "add_custom"})
+    custom = {"name": "Morning Quran", "source": "/local/quran.mp3", "trigger": "prayer"}
+    form = await options.async_configure(flow_id, custom)
+    assert form["errors"] == {"prayer": "prayer_required"}
+    await options.async_configure(flow_id, {
+        **custom, "prayer": "sunrise", "offset_minutes": -15, "ramadan_only": True, "volume": 0.3,
+    })
+    result = await options.async_configure(flow_id, {"next_step_id": "done"})
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    kahf, morning = entry.options["recitations"]
+    assert kahf["time"] == "10:00:00" and kahf["weekdays"] == [4]
+    assert morning["prayer"] == "sunrise" and morning["offset_minutes"] == -15
+    assert morning["ramadan_only"] and morning["volume"] == 0.3
+
+    flow = await options.async_init(entry.entry_id)
+    flow_id = flow["flow_id"]
+    await options.async_configure(flow_id, {"next_step_id": "recitations"})
+    await options.async_configure(flow_id, {"next_step_id": "edit"})
+    await options.async_configure(flow_id, {"recitation_id": morning["id"]})
+    timed = {**custom, "name": "Morning adhkar", "trigger": "time"}
+    form = await options.async_configure(flow_id, timed)
+    assert form["errors"] == {"time": "time_required"}
+    await options.async_configure(flow_id, {**timed, "time": "06:30:00"})
+    await options.async_configure(flow_id, {"next_step_id": "remove"})
+    await options.async_configure(flow_id, {"recitation_ids": [kahf["id"]]})
+    result = await options.async_configure(flow_id, {"next_step_id": "done"})
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    [remaining] = entry.options["recitations"]
+    assert remaining["id"] == morning["id"]
+    assert remaining["name"] == "Morning adhkar" and remaining["time"] == "06:30:00"
+    assert "prayer" not in remaining

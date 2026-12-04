@@ -10,16 +10,24 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 
 from .const import CLIP_KINDS, DOMAIN
 from .coordinator import AzanConfigEntry, AzanCoordinator
 from .prayer_times import PRAYERS
+from .recitations import Recitation
 
 _PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SWITCH, Platform.BUTTON]
+_TARGET = vol.All(cv.ensure_list, [cv.entity_id], vol.Length(min=1))
 _PLAY_SCHEMA = vol.Schema({
     vol.Required("prayer"): vol.In(PRAYERS),
     vol.Required("kind"): vol.In(CLIP_KINDS),
-    vol.Optional("target"): vol.All(cv.ensure_list, [cv.entity_id], vol.Length(min=1)),
+    vol.Optional("target"): _TARGET,
+})
+_PLAY_RECITATION_SCHEMA = vol.Schema({
+    vol.Optional("recitation_id"): vol.All(str, str.strip, vol.Length(min=1)),
+    vol.Optional("name"): vol.All(str, str.strip, vol.Length(min=1)),
+    vol.Optional("target"): _TARGET,
 })
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -60,7 +68,40 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             coordinator.async_stop() for coordinator in runtime.entries.values()
         ))
 
+    async def play_recitation(call: ServiceCall) -> None:
+        item_id = call.data.get("recitation_id")
+        name = call.data.get("name")
+        if bool(item_id) == bool(name):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="recitation_identifier_required",
+            )
+        targets = set(call.data["target"]) if "target" in call.data else None
+        matches: list[tuple[AzanCoordinator, Recitation]] = []
+        for coordinator in runtime.entries.values():
+            if not any(targets is None or speaker["entity_id"] in targets
+                       for speaker in coordinator.speakers):
+                continue
+            if item_id:
+                if item := coordinator.recitations.get(item_id):
+                    matches.append((coordinator, item))
+            elif name:
+                matches.extend((coordinator, item) for item in coordinator.recitations.values()
+                               if item.name.casefold() == name.casefold())
+        if not matches:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="recitation_not_found",
+            )
+        if name and len(matches) > 1:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="recitation_name_ambiguous",
+            )
+        await asyncio.gather(*(
+            coordinator.async_play_recitation(item, targets) for coordinator, item in matches
+        ))
+
     hass.services.async_register(DOMAIN, "play", play, schema=_PLAY_SCHEMA)
+    hass.services.async_register(DOMAIN, "play_recitation", play_recitation,
+                                 schema=_PLAY_RECITATION_SCHEMA)
     hass.services.async_register(DOMAIN, "stop", stop, schema=vol.Schema({}))
     return True
 
@@ -70,6 +111,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: AzanConfigEntry) -> bool
     runtime: Runtime = hass.data[DOMAIN]
     coordinator = entry.runtime_data = AzanCoordinator(hass, entry, runtime.manifest_lock)
     await coordinator.async_initialize()
+    registry = er.async_get(hass)
+    prefix = f"{entry.entry_id}_recitation_"
+    unique_ids = {f"{prefix}{item_id}" for item_id in coordinator.recitations}
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if (
+            entity.platform == DOMAIN and entity.domain in {"switch", "button"}
+            and entity.unique_id.startswith(prefix) and entity.unique_id not in unique_ids
+        ):
+            registry.async_remove(entity.entity_id)
     await hass.config_entries.async_forward_entry_setups(entry, _PLATFORMS)
     runtime.entries[entry.entry_id] = coordinator
     entry.async_on_unload(entry.add_update_listener(_reload_entry))

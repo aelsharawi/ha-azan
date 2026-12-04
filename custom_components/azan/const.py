@@ -9,12 +9,13 @@ EVENT_AZAN = "azan_event"
 EVENT_SPEAKER_UNAVAILABLE = "azan_speaker_unavailable"
 DEFAULT_NAME = "Azan"
 DEFAULT_VOLUME = 0.5
+DEFAULT_RECITATION_VOLUME = 0.4
 DEFAULT_WAIT_SECONDS = 300
 RECOVERY_DELAY_SECONDS = 45
 CACHE_PATH = ("www", "azan", "cache")
 CACHE_URL_PATH = "/local/azan/cache"
 
-type ClipKind = Literal["azan", "reminder", "dua", "ramadan_dua", "suhoor"]
+type ClipKind = Literal["azan", "reminder", "dua", "ramadan_dua", "suhoor", "recitation"]
 PRAYER_CLIP_KINDS = ("azan", "reminder", "dua")
 CLIP_KINDS = (*PRAYER_CLIP_KINDS, "ramadan_dua", "suhoor")
 RAMADAN_SOURCE_KEYS: dict[tuple[str, ClipKind], str] = {

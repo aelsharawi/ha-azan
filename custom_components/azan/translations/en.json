@@ -33,6 +33,64 @@
   },
   "options": {
     "step": {
+      "init": {
+        "title": "Azan configuration",
+        "menu_options": {
+          "settings": "Settings",
+          "recitations": "Quran and adhkar schedule"
+        }
+      },
+      "recitations": {
+        "title": "Quran and adhkar schedule",
+        "menu_options": {
+          "add_preset": "Add a preset",
+          "add_custom": "Add a custom recitation",
+          "edit": "Edit a recitation",
+          "remove": "Remove recitations",
+          "done": "Save and finish"
+        }
+      },
+      "add_preset": {
+        "title": "Add a preset",
+        "data": {
+          "preset": "Preset"
+        }
+      },
+      "edit": {
+        "title": "Edit a recitation",
+        "data": {
+          "recitation_id": "Recitation"
+        }
+      },
+      "remove": {
+        "title": "Remove recitations",
+        "data": {
+          "recitation_ids": "Recitations to remove"
+        }
+      },
+      "recitation_form": {
+        "title": "Recitation schedule",
+        "description": "Choose a local time or schedule the recording relative to a prayer.",
+        "data": {
+          "name": "Name",
+          "source": "Recording source",
+          "trigger": "Trigger",
+          "time": "Local time",
+          "prayer": "Prayer time",
+          "offset_minutes": "Offset (minutes)",
+          "weekdays": "Days of the week",
+          "ramadan_only": "During Ramadan only",
+          "volume": "Volume override"
+        },
+        "data_description": {
+          "source": "Enter an HTTP(S) URL or a path under the Home Assistant www folder.",
+          "time": "Required for a fixed-time schedule.",
+          "prayer": "Required for a prayer-relative schedule.",
+          "offset_minutes": "Negative values play before the prayer time.",
+          "weekdays": "Leave empty to play every day.",
+          "volume": "Leave empty to use the default recitation volume."
+        }
+      },
       "audio": {
         "title": "Recordings",
         "description": "Enter an HTTP(S) URL or a path under your Home Assistant www folder. Leave a field blank to skip that clip.",
@@ -91,7 +149,8 @@
           "maghrib_volume": "Maghrib volume",
           "isha_offset": "Isha offset (minutes)",
           "isha_reminder_minutes": "Isha reminder lead time (minutes)",
-          "isha_volume": "Isha volume"
+          "isha_volume": "Isha volume",
+          "recitation_volume": "Default recitation volume"
         }
       },
       "ramadan": {
@@ -114,7 +173,10 @@
     "error": {
       "invalid_source": "Enter an HTTP(S) URL or a recording path under the www folder.",
       "invalid_external_url": "Enter an HTTPS base URL without credentials, a query, or a fragment.",
-      "invalid_notify_service": "Enter a notification action such as notify.mobile_app_phone."
+      "invalid_notify_service": "Enter a notification action such as notify.mobile_app_phone.",
+      "time_required": "Choose a local time.",
+      "prayer_required": "Choose a prayer time.",
+      "name_required": "Enter a name."
     }
   },
   "entity": {
@@ -177,6 +239,17 @@
             "name": "Adjustment (days)"
           }
         }
+      },
+      "next_recitation": {
+        "name": "Next recitation",
+        "state_attributes": {
+          "name": {
+            "name": "Name"
+          },
+          "recitation_id": {
+            "name": "Recitation ID"
+          }
+        }
       }
     },
     "binary_sensor": {
@@ -217,6 +290,9 @@
       },
       "isha_reminder": {
         "name": "Isha reminder"
+      },
+      "recitation": {
+        "name": "{name}"
       }
     },
     "button": {
@@ -237,6 +313,9 @@
       },
       "test_isha": {
         "name": "Test Isha azan"
+      },
+      "play_recitation": {
+        "name": "Play {name}"
       }
     }
   },
@@ -262,6 +341,24 @@
     "stop": {
       "name": "Stop playback",
       "description": "Stop current Azan playback and cancel queued clips."
+    },
+    "play_recitation": {
+      "name": "Play a recitation",
+      "description": "Play a configured Quran or adhkar recording.",
+      "fields": {
+        "recitation_id": {
+          "name": "Recitation ID",
+          "description": "Enter the schedule ID or use the Name field."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Enter the schedule name if you left Recitation ID empty."
+        },
+        "target": {
+          "name": "Speakers",
+          "description": "Leave empty to play on all configured speakers."
+        }
+      }
     }
   },
   "selector": {
@@ -273,6 +370,53 @@
         "ramadan_dua": "Ramadan dua",
         "suhoor": "Suhoor wake-up"
       }
+    },
+    "recitation_preset": {
+      "options": {
+        "kahf": "Surat Al-Kahf",
+        "mulk": "Surat Al-Mulk",
+        "adhkar_morning": "Morning adhkar",
+        "adhkar_evening": "Evening adhkar",
+        "baqarah": "Surat Al-Baqarah"
+      }
+    },
+    "recitation_trigger": {
+      "options": {
+        "time": "Fixed time",
+        "prayer": "Relative to a prayer"
+      }
+    },
+    "recitation_prayer": {
+      "options": {
+        "fajr": "Fajr",
+        "sunrise": "Sunrise",
+        "dhuhr": "Dhuhr",
+        "asr": "Asr",
+        "maghrib": "Maghrib",
+        "isha": "Isha"
+      }
+    },
+    "weekdays": {
+      "options": {
+        "0": "Monday",
+        "1": "Tuesday",
+        "2": "Wednesday",
+        "3": "Thursday",
+        "4": "Friday",
+        "5": "Saturday",
+        "6": "Sunday"
+      }
+    }
+  },
+  "exceptions": {
+    "recitation_identifier_required": {
+      "message": "Provide a recitation ID or name."
+    },
+    "recitation_not_found": {
+      "message": "No recitation matches the identifier and speakers."
+    },
+    "recitation_name_ambiguous": {
+      "message": "More than one recitation has this name. Use its ID."
     }
   }
 }

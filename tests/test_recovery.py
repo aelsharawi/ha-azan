@@ -88,3 +88,15 @@ def test_reminder_missed_three_minutes_ago(recovery, enabled, reminder, minutes,
     assert decide(recovery, {}, now, enabled, reminder, minutes) == [
         *expected, recovery.Action("clear"),
     ]
+
+
+def test_interrupted_recitation_only_restores_volumes(recovery):
+    now = AZAN - timedelta(minutes=12)
+    state = {
+        "busy": True,
+        "playing": {"kind": "recitation", "recitation_id": "kahf", "started": now.isoformat()},
+        "pending_dua": {"prayer": "dhuhr", "dua": "dua.mp3", "due": now.isoformat()},
+    }
+    assert decide(recovery, state, now) == [
+        recovery.Action("restore_volumes"), recovery.Action("clear"),
+    ]

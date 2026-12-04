@@ -37,7 +37,8 @@ from .const import CACHE_PATH, CACHE_URL_PATH
 
 _LOGGER = logging.getLogger(__name__)
 _OFFLINE = {STATE_UNAVAILABLE, STATE_UNKNOWN}
-_MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024
+_MAX_DOWNLOAD_MIB = 300
+_MAX_DOWNLOAD_BYTES = _MAX_DOWNLOAD_MIB * 1024 * 1024
 
 
 def valid_source(source: str) -> bool:
@@ -100,12 +101,12 @@ async def generic_url(hass: HomeAssistant, source: str) -> str:
     return f"{get_url(hass, prefer_external=False).rstrip('/')}{local_url}"
 
 
-async def _run_ffmpeg(args: list[str]) -> None:
+async def _run_ffmpeg(args: list[str], *, timeout: int = 180) -> None:
     process = await asyncio.create_subprocess_exec(
         *args, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
     )
     try:
-        _, stderr = await asyncio.wait_for(process.communicate(), timeout=180)
+        _, stderr = await asyncio.wait_for(process.communicate(), timeout=timeout)
     except (TimeoutError, asyncio.CancelledError):
         with suppress(ProcessLookupError):
             process.kill()
@@ -117,17 +118,17 @@ async def _run_ffmpeg(args: list[str]) -> None:
 
 async def _download(hass: HomeAssistant, url: str, path: Path) -> None:
     session = async_get_clientsession(hass)
-    async with session.get(url, timeout=ClientTimeout(total=60)) as response:
+    async with session.get(url, timeout=ClientTimeout(total=600, sock_read=30)) as response:
         response.raise_for_status()
         if (response.content_length or 0) > _MAX_DOWNLOAD_BYTES:
-            raise ValueError("Recording exceeds the 64 MiB download limit")
+            raise ValueError(f"Recording exceeds the {_MAX_DOWNLOAD_MIB} MiB download limit")
         target = await hass.async_add_executor_job(path.open, "wb")
         try:
             received = 0
             async for chunk in response.content.iter_chunked(256 * 1024):
                 received += len(chunk)
                 if received > _MAX_DOWNLOAD_BYTES:
-                    raise ValueError("Recording exceeds the 64 MiB download limit")
+                    raise ValueError(f"Recording exceeds the {_MAX_DOWNLOAD_MIB} MiB download limit")
                 await hass.async_add_executor_job(target.write, chunk)
         finally:
             await hass.async_add_executor_job(target.close)
@@ -182,7 +183,7 @@ async def _prepare_track(
                 _local_source, Path(hass.config.path("www")), source,
             )
         wav = work / "normalized.wav"
-        await _run_ffmpeg(ffmpeg_normalize_cmd(str(src), str(wav), lead_in=lead_in))
+        await _run_ffmpeg(ffmpeg_normalize_cmd(str(src), str(wav), lead_in=lead_in), timeout=1800)
         duration = await hass.async_add_executor_job(_wav_duration, wav)
         parts = []
         for index, (start, length) in enumerate(split_plan(duration), start=1):
@@ -198,7 +199,8 @@ async def _prepare_track(
 
 async def prepare_audio(
     hass: HomeAssistant, entry_id: str, sources: dict[str, tuple[str, float]],
-    manifest_lock: asyncio.Lock,
+    manifest_lock: asyncio.Lock, *,
+    on_prepared: Callable[[tuple[str, float], list[Part]], None] | None = None,
 ) -> dict[tuple[str, float], list[Part]]:
     """Convert each distinct source and lead-in, then publish the entry's manifest."""
     tracks: Manifest = {}
@@ -224,6 +226,8 @@ async def prepare_audio(
                 detail = str(err) if isinstance(err, ValueError) else type(err).__name__
                 _LOGGER.error("Could not prepare Echo audio for %s: %s", key, detail)
                 converted[source] = []
+            if on_prepared:
+                on_prepared(source, converted[source])
         if converted[source]:
             tracks[key] = converted[source]
     try:
@@ -305,7 +309,7 @@ class AlexaPlayer(Player):
         )
 
     async def play(self, parts: list[Part], base_url: str, volume: float, chime: bool) -> None:
-        """Set volume, optionally announce, and play the parts in order."""
+        """Set volume and send each part only after the preceding part ends."""
         await self.set_volume(volume)
         if chime:
             await self._notify(ssml_chime(), type="announce", method="speak")
@@ -320,8 +324,8 @@ class AlexaPlayer(Player):
 class GenericPlayer(Player):
     """Play an original audio recording through the media player domain."""
 
-    async def play(self, url: str, volume: float) -> None:
-        """Start media and wait for it to finish, within a ten-minute limit."""
+    async def play(self, url: str, volume: float, *, timeout: int = 600) -> None:
+        """Start media and wait for it to finish, up to the playback timeout."""
         if self.supports_volume():
             await self.set_volume(volume)
         # No announce mode: several players (e.g. Sonos) never report "playing" for
@@ -346,7 +350,7 @@ class GenericPlayer(Player):
             self.hass, [self.entity_id], changed,
         )
         try:
-            async with asyncio.timeout(600):
+            async with asyncio.timeout(timeout):
                 await self._media_service(
                     "play_media", media_content_id=url, media_content_type="music",
                 )

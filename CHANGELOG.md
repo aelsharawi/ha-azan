@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Added a schedule for Quran recitations and adhkar: fixed-time, weekly, or relative to a prayer, with presets for Al-Kahf on Friday, Al-Mulk after Isha, morning and evening adhkar, and weekly Al-Baqarah. The azan always interrupts a recitation.
+
 ## 0.2.0
 
 - Added the Hijri date sensor and Ramadan binary sensor with a local moon-sighting adjustment.

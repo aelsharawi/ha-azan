@@ -11,6 +11,7 @@ import pytest
 pytest.importorskip("pytest_homeassistant_custom_component")
 
 from homeassistant.components.media_player.const import MediaPlayerEntityFeature
+from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -60,7 +61,7 @@ async def test_entry_entities_and_play(hass):
     }
 
     entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
-    for domain, count in {"sensor": 8, "binary_sensor": 1, "switch": 11, "button": 6}.items():
+    for domain, count in {"sensor": 9, "binary_sensor": 1, "switch": 11, "button": 6}.items():
         assert sum(entity.domain == domain for entity in entities) == count
     next_sensor = next(entity for entity in entities if entity.unique_id.endswith("_next_prayer"))
     assert hass.states.get(next_sensor.entity_id).attributes["next_prayer"] in {
@@ -87,7 +88,7 @@ async def test_entry_entities_and_play(hass):
     hass.services.async_register("media_player", "volume_set", set_volume)
     hass.services.async_register("media_player", "play_media", play_media)
     hass.services.async_register("notify", "alexa_media", notify)
-    hass.bus.async_listen("azan_event", lambda event: events.append(event.data))
+    hass.bus.async_listen("azan_event", callback(lambda event: events.append(event.data)))
     entry.runtime_data.muted = True
 
     await hass.services.async_call("azan", "play", {
@@ -189,7 +190,7 @@ async def test_scheduled_iftar_sequence(hass, freezer, fail):
     entry.add_to_hass(hass)
     media_calls = _record_media(hass, fail)
     events = []
-    hass.bus.async_listen("azan_event", lambda event: events.append(event.data))
+    hass.bus.async_listen("azan_event", callback(lambda event: events.append(event.data)))
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 

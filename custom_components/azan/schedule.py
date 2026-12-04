@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Literal, TypedDict
+from typing import Literal, Protocol, TypedDict
 
 from .prayer_times import PRAYERS
 
@@ -28,6 +28,11 @@ class Event:
     when: datetime
     prayer: str
     kind: Literal["reminder", "azan", "suhoor"]
+
+
+class _Occurrence(Protocol):
+    @property
+    def when(self) -> datetime: ...
 
 
 def reminder_time(when: datetime, minutes: int) -> datetime:
@@ -57,7 +62,7 @@ def build_events(
     return sorted(events, key=lambda event: event.when.timestamp())
 
 
-def due_events(events: list[Event], after: datetime) -> list[Event]:
+def due_events[T: _Occurrence](events: list[T], after: datetime) -> list[T]:
     """Return events at or after the scheduling cutoff."""
     cutoff = after.timestamp()
     return [event for event in events if event.when.timestamp() >= cutoff]

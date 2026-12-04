@@ -15,7 +15,9 @@ def test_normalize(audio):
     assert "adelay" not in " ".join(audio.ffmpeg_normalize_cmd("a", "b", -14))
 
 
-@pytest.mark.parametrize(("duration", "count"), [(1, 1), (239.5, 1), (240, 2), (460, 2), (461, 3)])
+@pytest.mark.parametrize(
+    ("duration", "count"), [(1, 1), (239.5, 1), (240, 2), (460, 2), (461, 3), (7200, 32)],
+)
 def test_split_plan(audio, duration, count):
     parts = audio.split_plan(duration)
     assert len(parts) == count

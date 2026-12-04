@@ -21,6 +21,7 @@ async def async_setup_entry(
     async_add_entities([
         *(PrayerSensor(entry.runtime_data, key) for key in TIME_KEYS),
         PrayerSensor(entry.runtime_data, "next_prayer"),
+        PrayerSensor(entry.runtime_data, "next_recitation"),
         HijriDateSensor(entry.runtime_data),
     ])
 
@@ -40,7 +41,10 @@ class PrayerSensor(SensorEntity):
 
     @property
     def native_value(self) -> datetime | None:
-        """Return today's time or the next future prayer time."""
+        """Return today's time, the next prayer, or the next recitation."""
+        if self.key == "next_recitation":
+            event = self.coordinator.next_recitation
+            return event.when if event else None
         if self.key == "next_prayer":
             return self.coordinator.next[1] if self.coordinator.next else None
         return self.coordinator.today.get(self.key)
@@ -48,6 +52,8 @@ class PrayerSensor(SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Describe the upcoming prayer without locale-dependent state values."""
+        if self.key == "next_recitation" and (event := self.coordinator.next_recitation):
+            return {"name": event.item.name, "recitation_id": event.item.id}
         if self.key == "next_prayer" and self.coordinator.next is not None:
             prayer, when = self.coordinator.next
             return {"next_prayer": prayer, "next_time": when.isoformat()}

@@ -28,4 +28,19 @@ play:
           filter:
             - domain: media_player
           multiple: true
+play_recitation:
+  fields:
+    recitation_id:
+      selector:
+        text:
+    name:
+      example: Surat Al-Kahf
+      selector:
+        text:
+    target:
+      selector:
+        entity:
+          filter:
+            - domain: media_player
+          multiple: true
 stop: {}

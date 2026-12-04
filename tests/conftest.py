@@ -51,3 +51,8 @@ def recovery() -> ModuleType:
 @pytest.fixture(scope="session")
 def schedule() -> ModuleType:
     return load_pure("schedule")
+
+
+@pytest.fixture(scope="session")
+def recitations() -> ModuleType:
+    return load_pure("recitations")

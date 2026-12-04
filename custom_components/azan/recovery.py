@@ -36,6 +36,8 @@ def decide(
     actions = [Action("restore_volumes")] if state.get("busy") else []
     current = now.timestamp()
     playing = state.get("playing") or {}
+    if playing.get("kind") == "recitation":
+        return [Action("restore_volumes"), Action("clear")]
     pending = state.get("pending_dua") or {}
     prayer = playing.get("prayer")
     started = _timestamp(playing.get("started"))

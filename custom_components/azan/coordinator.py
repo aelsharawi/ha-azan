@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable, Coroutine
+from collections.abc import AsyncIterator, Callable, Coroutine
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from functools import partial
@@ -27,6 +28,7 @@ from homeassistant.util import dt as dt_util
 from . import hijri, recovery
 from .audio import Part
 from .const import (
+    DEFAULT_RECITATION_VOLUME,
     DEFAULT_VOLUME,
     DEFAULT_WAIT_SECONDS,
     DOMAIN,
@@ -41,10 +43,13 @@ from .const import (
 )
 from .player import AlexaPlayer, GenericPlayer, Player, alexa_base_url, generic_url, prepare_audio
 from .prayer_times import PRAYERS, Method, compute_times, next_prayer
+from .recitations import Recitation, RecitationEvent, build_recitation_events, from_options
 from .schedule import DEFAULT_REMINDER_MINUTES, Event, PrayerSettings, build_events, due_events
 
 _LOGGER = logging.getLogger(__name__)
 _REMINDER_KINDS = ("reminder", "suhoor")
+_EVENT_PRIORITY = ("azan", "suhoor", "reminder", "recitation")
+_RECITATION_TIMEOUT = 4 * 60 * 60
 
 
 @dataclass
@@ -79,6 +84,10 @@ class AzanCoordinator:
         self.speakers: list[Speaker] = self.options.get("speakers", [])
         self.enabled = dict.fromkeys(PRAYERS, True)
         self.reminders = dict.fromkeys(PRAYERS, True)
+        self.recitations = {item.id: item for item in from_options(
+            self.options.get("recitations", []),
+        )}
+        self.recitations_enabled = dict.fromkeys(self.recitations, True)
         self.muted = False
         self.signal = f"{DOMAIN}_{entry.entry_id}_times"
         self.today: dict[str, datetime] = {}
@@ -87,11 +96,13 @@ class AzanCoordinator:
         self.hijri_adjustment = int(self.options.get("hijri_adjustment", 0))
         self.ramadan_enabled = self.options.get("ramadan_enabled", True)
         self.next: tuple[str, datetime] | None = None
+        self.next_recitation: RecitationEvent | None = None
         self.tz: ZoneInfo
         self._date: date
         self._yesterday: dict[str, datetime] = {}
         self._manifest_lock = manifest_lock
         self._lock = asyncio.Lock()
+        self._prayer_waiters = 0
         self._store_lock = asyncio.Lock()
         self._stop_lock = asyncio.Lock()
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
@@ -100,8 +111,10 @@ class AzanCoordinator:
             "saved_volumes": {}, "last_handled": {},
         }
         self._recovery_ready = asyncio.Event()
-        self._prep: asyncio.Task[dict[tuple[str, float], list[Part]]] | None = None
+        self._echo_parts: dict[tuple[str, float], asyncio.Future[list[Part]]] = {}
         self._active: asyncio.Task[None] | None = None
+        self._active_kind: ClipKind | None = None
+        self._recitation_interrupted = False
         self._tasks: set[asyncio.Task[Any]] = set()
         self._listeners: list[Callable[[], None]] = []
         self._alarm: Callable[[], None] | None = None
@@ -146,11 +159,27 @@ class AzanCoordinator:
             })
             if (pending := self._state["pending_dua"]) and pending.get("dua"):
                 sources["pending_dua"] = (pending["dua"], 0)
-            self._prep = self._background(
-                prepare_audio(self.hass, self.entry.entry_id, sources, self._manifest_lock),
-                "prepare Echo clips",
-            )
+            sources.update({f"recitation_{item.id}": (item.source, 0)
+                            for item in self.recitations.values()})
+            loop = asyncio.get_running_loop()
+            self._echo_parts = {source: loop.create_future() for source in sources.values()}
+            self._background(self._prepare_echo(sources), "prepare Echo clips")
         self._listeners.append(async_at_started(self.hass, self._on_started))
+
+    async def _prepare_echo(self, sources: dict[str, tuple[str, float]]) -> None:
+        def ready(source: tuple[str, float], parts: list[Part]) -> None:
+            future = self._echo_parts[source]
+            if not future.done():
+                future.set_result(parts)
+
+        converted = {}
+        try:
+            converted = await prepare_audio(
+                self.hass, self.entry.entry_id, sources, self._manifest_lock, on_prepared=ready,
+            )
+        finally:
+            for source in self._echo_parts:
+                ready(source, converted.get(source, []))
 
     @callback
     def _background(self, coro: Coroutine[Any, Any, Any], label: str) -> asyncio.Task[Any]:
@@ -175,21 +204,24 @@ class AzanCoordinator:
             self.hijri_date = hijri.to_hijri(self._date, self.hijri_adjustment)
         except ValueError:
             self.hijri_date = None
+        yesterday = self._date - timedelta(days=1)
+        tomorrow = self._date + timedelta(days=1)
+        self._yesterday = self._calculate(yesterday)
+        self.today = self._calculate(self._date)
+        self.tomorrow = self._calculate(tomorrow)
+        self._update_next(now)
+
+    def _calculate(self, day: date) -> dict[str, datetime]:
         data = self.entry.data
         method = data["method"]
         if method == "custom":
             method = Method("Custom", data["fajr_angle"], data["isha_angle"], None)
-        calculate = partial(
-            compute_times, lat=data["latitude"], lon=data["longitude"], tz=self.tz,
+        return compute_times(
+            day, lat=data["latitude"], lon=data["longitude"], tz=self.tz,
             method=method, school=data["school"], high_lat=data["high_lat"],
             offsets={prayer: int(self.options.get(f"{prayer}_offset", 0)) for prayer in PRAYERS},
+            ramadan=self._is_ramadan(day),
         )
-        yesterday = self._date - timedelta(days=1)
-        tomorrow = self._date + timedelta(days=1)
-        self._yesterday = calculate(yesterday, ramadan=self._is_ramadan(yesterday))
-        self.today = calculate(self._date, ramadan=self._is_ramadan(self._date))
-        self.tomorrow = calculate(tomorrow, ramadan=self._is_ramadan(tomorrow))
-        self._update_next(now)
 
     def _is_ramadan(self, day: date) -> bool:
         try:
@@ -236,12 +268,27 @@ class AzanCoordinator:
             **timing, "fajr": {**timing["fajr"], "is_ramadan": self._is_ramadan(day)},
         })
 
+    def _later_recitation(self, items: list[Recitation], after: datetime) -> RecitationEvent | None:
+        if not items:
+            return None
+        # The sensor can show weekly and Ramadan schedules beyond the alarm's window.
+        first_day = max(self._date + timedelta(days=2), after.astimezone(self.tz).date())
+        for offset in range(365):
+            day = first_day + timedelta(days=offset)
+            matching = [item for item in items if item.matches_day(day, self._is_ramadan)]
+            times = self._calculate(day) if any(item.trigger == "prayer" for item in matching) else {}
+            events = due_events(build_recitation_events(
+                matching, {day: times}, self.tz, self._is_ramadan, {},
+            ), after)
+            if events:
+                return events[0]
+        return None
+
     @callback
     def _refresh(self, _: datetime) -> None:
         now = dt_util.utcnow()
         self._compute(now)
         self.async_reschedule(now)
-        async_dispatcher_send(self.hass, self.signal)
 
     @callback
     def _schedule_location_midnight(self) -> None:
@@ -266,30 +313,35 @@ class AzanCoordinator:
             self._alarm = None
         now = now or dt_util.utcnow()
         timing = self._timing
-        events = due_events(
-            [event for day, times in self._days for event in self._day_events(day, times, timing)],
-            now,
+        items = [item for item in self.recitations.values() if self._enabled(item, "recitation")]
+        recitations = due_events(
+            build_recitation_events(items, dict(self._days), self.tz, self._is_ramadan, {}), now,
         )
+        self.next_recitation = recitations[0] if recitations else self._later_recitation(items, now)
+        events: list[Event | RecitationEvent] = due_events([
+            *[event for day, times in self._days for event in self._day_events(day, times, timing)],
+            *recitations,
+        ], now)
         self._update_next(now)
+        async_dispatcher_send(self.hass, self.signal)
         points = [event.when.timestamp() for event in events]
         if self.next:
             points.append(self.next[1].timestamp())
         if points:
             when = min(points)
             at_time = [event for event in events if event.when.timestamp() == when]
-            at_time.sort(key=lambda event: ("azan", "suhoor", "reminder").index(event.kind))
+            at_time.sort(key=lambda event: _EVENT_PRIORITY.index(event.kind))
             self._alarm = async_track_point_in_time(
                 self.hass, partial(self._on_alarm, at_time), datetime.fromtimestamp(when, UTC),
             )
 
     @callback
-    def _on_alarm(self, events: list[Event], when: datetime) -> None:
+    def _on_alarm(self, events: list[Event | RecitationEvent], when: datetime) -> None:
         self._alarm = None
         if not self._running:
             return
         now = max(dt_util.utcnow(), when.astimezone(UTC) + timedelta(microseconds=1))
         self.async_reschedule(now)
-        async_dispatcher_send(self.hass, self.signal)
         for event in events:
             self._background(self._scheduled(event, self._generation), f"scheduled {event.kind}")
 
@@ -301,35 +353,89 @@ class AzanCoordinator:
                 "last_handled": dict(self._state["last_handled"]),
             })
 
-    def _handled(self, event: Event) -> bool:
-        marker = self._state["last_handled"].get(f"{event.prayer}:{event.kind}")
+    @staticmethod
+    def _event_key(event: Event | RecitationEvent) -> str:
+        if isinstance(event, RecitationEvent):
+            return f"recitation:{event.item.id}"
+        return f"{event.prayer}:{event.kind}"
+
+    def _handled(self, event: Event | RecitationEvent) -> bool:
+        marker = self._state["last_handled"].get(self._event_key(event))
         return marker == event.when.astimezone(UTC).isoformat()
 
-    def _mark_handled(self, event: Event) -> None:
-        self._state["last_handled"][f"{event.prayer}:{event.kind}"] = (
+    def _mark_handled(self, event: Event | RecitationEvent) -> None:
+        self._state["last_handled"][self._event_key(event)] = (
             event.when.astimezone(UTC).isoformat()
         )
 
-    def _enabled(self, prayer: str, kind: ClipKind, *, automatic: bool = True) -> bool:
+    def _enabled(self, subject: str | Recitation, kind: ClipKind, *, automatic: bool = True) -> bool:
         if not automatic:
             # Manual tests and actions always play; mute only affects automatic playback.
             return True
-        return (
-            not self.muted
-            and (kind == "dua" or (
-                self.enabled[prayer] and (kind != "reminder" or self.reminders[prayer])
-            ))
+        if self.muted:
+            return False
+        if isinstance(subject, Recitation):
+            return self.recitations_enabled[subject.id]
+        return kind == "dua" or (
+            self.enabled[subject] and (kind != "reminder" or self.reminders[subject])
         )
 
-    async def _scheduled(self, event: Event, generation: int) -> None:
+    @callback
+    def _interrupt_recitation(self) -> bool:
+        if (
+            self._active_kind != "recitation" or self._recitation_interrupted
+            or self._active is None or not self._active.cancel()
+        ):
+            return False
+        self._recitation_interrupted = True
+        return True
+
+    @property
+    def _playback_busy(self) -> bool:
+        # A released lock may already have been handed to a waiting prayer task.
+        return self._lock.locked() or self._prayer_waiters > 0
+
+    @asynccontextmanager
+    async def _prayer_slot(self) -> AsyncIterator[None]:
+        self._prayer_waiters += 1
+        try:
+            await self._lock.acquire()
+        finally:
+            self._prayer_waiters -= 1
+        try:
+            yield
+        finally:
+            self._lock.release()
+
+    async def _scheduled(self, event: Event | RecitationEvent, generation: int) -> None:
         await self._recovery_ready.wait()
-        if not self._running or self._stopping or generation != self._generation:
+        if (
+            not self._running or self._stopping or generation != self._generation
+            or self._handled(event)
+        ):
             return
-        if event.kind in _REMINDER_KINDS and self._lock.locked():
+        if isinstance(event, RecitationEvent):
+            if self._playback_busy or not self._enabled(event.item, event.kind):
+                if self._playback_busy:
+                    _LOGGER.debug("Skipping recitation %s while playback is busy", event.item.id)
+                self._mark_handled(event)
+                await self._save()
+                return
+            async with self._lock:
+                if not self._running or self._stopping or generation != self._generation:
+                    return
+                self._mark_handled(event)
+                await self._launch(event.item, event.kind, self.speakers, generation, automatic=True)
+            return
+
+        source = self.options.get(source_key(event.prayer, event.kind))
+        enabled = bool(source) and self._enabled(event.prayer, event.kind)
+        interrupted = enabled and self._interrupt_recitation()
+        if not enabled or (event.kind in _REMINDER_KINDS and self._playback_busy and not interrupted):
             self._mark_handled(event)
             await self._save()
             return
-        async with self._lock:
+        async with self._prayer_slot():
             if not self._running or self._stopping or generation != self._generation:
                 return
             if self._handled(event):
@@ -348,45 +454,71 @@ class AzanCoordinator:
                     ramadan_dua = self.options.get(key)
                 await self._launch(
                     event.prayer, event.kind, self.speakers, generation,
-                    dua=dua, ramadan_dua=ramadan_dua, automatic=True,
+                    source=source, dua=dua, ramadan_dua=ramadan_dua, automatic=True,
                 )
 
     async def async_play(
         self, prayer: str, kind: ClipKind, targets: set[str] | None = None,
     ) -> None:
         """Play one manually requested recording."""
+        await self._play_manual(prayer, kind, targets)
+
+    async def async_play_recitation(
+        self, item: Recitation, targets: set[str] | None = None,
+    ) -> None:
+        """Play a recitation regardless of its switch, schedule, or mute state."""
+        await self._play_manual(item, "recitation", targets)
+
+    async def _play_manual(
+        self, subject: str | Recitation, kind: ClipKind, targets: set[str] | None,
+    ) -> None:
         generation = self._generation
-        if not self._running or self._stopping or self._lock.locked():
+        if not self._running or self._stopping:
             return
         if not self._recovery_ready.is_set():
             # Restore durable volume snapshots before a manual request can replace them.
             await self._recovery_ready.wait()
-        if not self._running or generation != self._generation or self._lock.locked():
+        if not self._running or self._stopping or generation != self._generation:
             return
         speakers = [speaker for speaker in self.speakers
                     if targets is None or speaker["entity_id"] in targets]
-        async with self._lock:
-            await self._launch(prayer, kind, speakers, generation)
+        if not speakers:
+            return
+        if self._playback_busy:
+            if isinstance(subject, Recitation):
+                _LOGGER.debug("Skipping recitation %s while playback is busy", subject.id)
+                return
+            if not self.options.get(source_key(subject, kind)) or not self._interrupt_recitation():
+                return
+        async with (self._lock if isinstance(subject, Recitation) else self._prayer_slot()):
+            if self._running and not self._stopping and generation == self._generation:
+                await self._launch(subject, kind, speakers, generation)
 
     async def _launch(
-        self, prayer: str, kind: ClipKind, speakers: list[Speaker], generation: int, *,
+        self, subject: str | Recitation, kind: ClipKind, speakers: list[Speaker], generation: int, *,
         source: str | None = None, dua: str | None = None, ramadan_dua: str | None = None,
         automatic: bool = False, replay: bool = False, delay: float = 0,
     ) -> None:
         task = self._background(
             self._sequence(
-                prayer, kind, speakers, source, dua, ramadan_dua, automatic, replay, delay,
+                subject, kind, speakers, source, dua, ramadan_dua, automatic, replay, delay,
             ),
-            f"play {prayer} {kind}",
+            f"play {subject.id if isinstance(subject, Recitation) else subject} {kind}",
         )
         self._active = task
+        self._active_kind = kind
         try:
             await task
         except asyncio.CancelledError:
-            if generation == self._generation:
+            current = asyncio.current_task()
+            if (current is not None and current.cancelling()) or (
+                generation == self._generation and not self._recitation_interrupted
+            ):
                 raise
         finally:
             self._active = None
+            self._active_kind = None
+            self._recitation_interrupted = False
 
     @staticmethod
     def _lead_in(kind: ClipKind) -> float:
@@ -397,15 +529,16 @@ class AzanCoordinator:
         return cls(self.hass, speaker["entity_id"])
 
     async def _notify_failure(
-        self, speaker: Speaker, prayer: str, kind: ClipKind, reason: str,
+        self, speaker: Speaker, subject: str | Recitation, kind: ClipKind, reason: str,
     ) -> None:
         entity_id = speaker["entity_id"]
         message = f"Azan not played: {entity_id} {reason}"
-        _LOGGER.warning("%s (%s %s)", message, prayer, kind)
+        _LOGGER.warning("%s (%s %s)", message,
+                        subject.id if isinstance(subject, Recitation) else subject, kind)
         if reason == "offline":
             self.hass.bus.async_fire(EVENT_SPEAKER_UNAVAILABLE, {
-                "prayer": prayer, "kind": kind,
-                "entry_id": self.entry.entry_id, "speaker": entity_id,
+                **self._event_data(subject, kind), "entry_id": self.entry.entry_id,
+                "speaker": entity_id,
             })
         if service := self.options.get("notify_service"):
             try:
@@ -416,19 +549,18 @@ class AzanCoordinator:
                 _LOGGER.warning("Could not send Azan failure notification: %s", err)
 
     async def _prepare_playback(
-        self, speakers: list[Speaker], prayer: str, kind: ClipKind, source: str,
+        self, speakers: list[Speaker], subject: str | Recitation, kind: ClipKind, source: str,
     ) -> Playback:
         playback = Playback()
         if any(speaker["type"] == "generic" for speaker in speakers):
             try:
                 playback.generic_url = await generic_url(self.hass, source)
             except (OSError, ValueError, HomeAssistantError) as err:
-                _LOGGER.warning("Could not resolve audio for %s %s: %s", prayer, kind, err)
+                _LOGGER.warning("Could not resolve %s audio: %s", kind, err)
         if any(speaker["type"] == "alexa" for speaker in speakers):
             playback.alexa_base = alexa_base_url(self.hass, self.options.get("external_base_url"))
-            if playback.alexa_base and self._prep:
-                converted = await asyncio.shield(self._prep)
-                playback.parts = converted.get((source, self._lead_in(kind)), [])
+            if playback.alexa_base and (parts := self._echo_parts.get((source, self._lead_in(kind)))):
+                playback.parts = await asyncio.shield(parts)
         for speaker in speakers:
             if speaker["type"] == "alexa":
                 ready = playback.alexa_base and playback.parts
@@ -437,14 +569,19 @@ class AzanCoordinator:
             if ready:
                 playback.speakers.append(speaker)
             else:
-                await self._notify_failure(speaker, prayer, kind, "audio unavailable")
+                await self._notify_failure(speaker, subject, kind, "audio unavailable")
         return playback
 
     async def _play_on_speaker(
-        self, speaker: Speaker, playback: Playback, prayer: str, kind: ClipKind,
+        self, speaker: Speaker, playback: Playback, subject: str | Recitation, kind: ClipKind,
     ) -> str | None:
-        prayer_volume = self.options.get(f"{prayer}_volume", DEFAULT_VOLUME)
-        volume = speaker.get("volume_override", prayer_volume)
+        if isinstance(subject, Recitation):
+            level = subject.volume if subject.volume is not None else self.options.get(
+                "recitation_volume", DEFAULT_RECITATION_VOLUME,
+            )
+        else:
+            level = self.options.get(f"{subject}_volume", DEFAULT_VOLUME)
+        volume = speaker.get("volume_override", level)
         player = self._player(speaker)
         try:
             if isinstance(player, AlexaPlayer):
@@ -454,17 +591,31 @@ class AzanCoordinator:
                 )
             else:
                 assert isinstance(player, GenericPlayer) and playback.generic_url
-                await player.play(playback.generic_url, volume)
+                if kind == "recitation":
+                    await player.play(playback.generic_url, volume, timeout=_RECITATION_TIMEOUT)
+                else:
+                    await player.play(playback.generic_url, volume)
         except (HomeAssistantError, OSError, ValueError, TimeoutError) as err:
             _LOGGER.debug("Playback service failed for %s: %s", speaker["entity_id"], err)
-            await self._notify_failure(speaker, prayer, kind, "playback failed")
+            await self._notify_failure(speaker, subject, kind, "playback failed")
             return None
         return speaker["entity_id"]
 
-    def _event(self, prayer: str, kind: ClipKind, phase: str) -> None:
-        self.hass.bus.async_fire(EVENT_AZAN, {
-            "entry_id": self.entry.entry_id, "prayer": prayer, "kind": kind, "phase": phase,
-        })
+    @staticmethod
+    def _event_data(subject: str | Recitation, kind: ClipKind) -> dict[str, str]:
+        if isinstance(subject, Recitation):
+            return {"kind": kind, "recitation_id": subject.id, "name": subject.name}
+        return {"kind": kind, "prayer": subject}
+
+    def _event(
+        self, subject: str | Recitation, kind: ClipKind, phase: str, *, interrupted: bool = False,
+    ) -> None:
+        data: dict[str, str | bool] = {
+            **self._event_data(subject, kind), "entry_id": self.entry.entry_id, "phase": phase,
+        }
+        if kind == "recitation" and phase == "end":
+            data["interrupted"] = interrupted
+        self.hass.bus.async_fire(EVENT_AZAN, data)
 
     async def _restore_volumes(self) -> None:
         saved = self._state["saved_volumes"]
@@ -494,28 +645,32 @@ class AzanCoordinator:
         await asyncio.gather(*(stop(speaker) for speaker in speakers))
 
     async def _sequence(
-        self, prayer: str, kind: ClipKind, speakers: list[Speaker], source: str | None,
+        self, subject: str | Recitation, kind: ClipKind, speakers: list[Speaker], source: str | None,
         dua: str | None, ramadan_dua: str | None, automatic: bool, replay: bool, delay: float,
     ) -> None:
         try:
             if delay:
                 await asyncio.sleep(delay)
-            if not self._enabled(prayer, kind, automatic=automatic):
+            if isinstance(subject, Recitation) and automatic:
+                await self._save()  # Persist the occurrence marker even if no speaker is ready.
+            if not self._enabled(subject, kind, automatic=automatic):
                 return
-            recording = source or self.options.get(source_key(prayer, kind))
+            recording = subject.source if isinstance(subject, Recitation) else (
+                source or self.options.get(source_key(subject, kind))
+            )
             if not recording or not speakers:
                 return
             if ramadan_dua:
-                await self._clip(prayer, "ramadan_dua", speakers, ramadan_dua, None, automatic, False)
-            successful = await self._clip(prayer, kind, speakers, recording, dua, automatic, replay)
+                await self._clip(subject, "ramadan_dua", speakers, ramadan_dua, None, automatic, False)
+            successful = await self._clip(subject, kind, speakers, recording, dua, automatic, replay)
             if dua and successful and not self.muted:
                 await self._clip(
-                    prayer, "dua", [speaker for speaker in speakers
-                                    if speaker["entity_id"] in successful], dua,
+                    subject, "dua", [speaker for speaker in speakers
+                                     if speaker["entity_id"] in successful], dua,
                     None, automatic, False,
                 )
         except asyncio.CancelledError:
-            if not self._stopping:
+            if not self._stopping and not self._recitation_interrupted:
                 # Preserve the durable snapshot when Home Assistant is shutting down.
                 raise
             self._state["pending_dua"] = None
@@ -530,10 +685,10 @@ class AzanCoordinator:
                     await self._save()
 
     async def _clip(
-        self, prayer: str, kind: ClipKind, speakers: list[Speaker], source: str,
+        self, subject: str | Recitation, kind: ClipKind, speakers: list[Speaker], source: str,
         dua: str | None, automatic: bool, replay: bool,
     ) -> set[str]:
-        playback = await self._prepare_playback(speakers, prayer, kind, source)
+        playback = await self._prepare_playback(speakers, subject, kind, source)
         dispatched: list[Speaker] = []
         started = False
         timeout = float(self.options.get("wait_for_speaker_seconds", DEFAULT_WAIT_SECONDS))
@@ -542,20 +697,20 @@ class AzanCoordinator:
             nonlocal started
             player = self._player(speaker)
             if not await player.wait_available(timeout):
-                await self._notify_failure(speaker, prayer, kind, "offline")
+                await self._notify_failure(speaker, subject, kind, "offline")
                 return None
-            if not self._enabled(prayer, kind, automatic=automatic):
+            if not self._enabled(subject, kind, automatic=automatic):
                 return None
             first = self._state["playing"] is None
             if first:
                 now = dt_util.utcnow()
                 self._state["busy"] = True
                 self._state["playing"] = {
-                    "prayer": prayer, "kind": kind, "started": now.isoformat(),
+                    **self._event_data(subject, kind), "started": now.isoformat(),
                     "automatic": automatic, "replayed": replay,
                 }
                 self._state["pending_dua"] = {
-                    "prayer": prayer, "dua": dua,
+                    "prayer": subject, "dua": dua,
                     "due": (now + timedelta(seconds=playback.estimated_seconds())).isoformat(),
                 } if dua else None
             if (
@@ -566,30 +721,33 @@ class AzanCoordinator:
                 self._state["saved_volumes"].setdefault(player.entity_id, volume)
             await self._save()
             if first:
-                self._event(prayer, kind, "start")
+                self._event(subject, kind, "start")
                 started = True
             dispatched.append(speaker)
-            return await self._play_on_speaker(speaker, playback, prayer, kind)
+            return await self._play_on_speaker(speaker, playback, subject, kind)
 
         try:
             async with asyncio.TaskGroup() as group:
                 tasks = [group.create_task(dispatch(speaker)) for speaker in playback.speakers]
             successful = {result for task in tasks if (result := task.result())}
             if started:
-                await self._finish_clip(prayer, kind, bool(dua and successful), emit_end=True)
+                await self._finish_clip(subject, kind, bool(dua and successful), emit_end=True)
         except asyncio.CancelledError:
-            if self._stopping and (started or self._state["playing"]):
+            if (self._stopping or self._recitation_interrupted) and (
+                started or self._state["playing"]
+            ):
                 await self._stop_speakers(dispatched)
-                await self._finish_clip(prayer, kind, False, emit_end=started)
+                await self._finish_clip(subject, kind, False, emit_end=started, interrupted=True)
             raise
         except Exception:
             if started or self._state["playing"]:
-                await self._finish_clip(prayer, kind, False, emit_end=started)
+                await self._finish_clip(subject, kind, False, emit_end=started)
             raise
         return successful
 
     async def _finish_clip(
-        self, prayer: str, kind: ClipKind, keep_dua: bool, *, emit_end: bool,
+        self, subject: str | Recitation, kind: ClipKind, keep_dua: bool, *,
+        emit_end: bool, interrupted: bool = False,
     ) -> None:
         self._state["playing"] = None
         if keep_dua:
@@ -602,11 +760,14 @@ class AzanCoordinator:
         self._state["busy"] = bool(self._state["saved_volumes"])
         await self._save()
         if emit_end:
-            self._event(prayer, kind, "end")
+            self._event(subject, kind, "end", interrupted=interrupted)
 
     async def _recover(self) -> None:
         try:
-            async with self._lock:
+            # Durable recovery has priority over any playback still in progress.
+            if not self._recovery_ready.is_set():
+                self._interrupt_recitation()
+            async with self._prayer_slot():
                 if not self._running or self._stopping:
                     return
                 await self._recover_locked()
@@ -634,7 +795,7 @@ class AzanCoordinator:
         playing = self._state["playing"] or {}
         state = self._state
         ignored = not playing.get("automatic", True) or playing.get("replayed", False)
-        if ignored:
+        if ignored and playing.get("kind") != "recitation":
             state = {**state, "playing": None}
         actions = recovery.decide(state, now, times, enabled, reminders, minutes)
         if any(action.kind == "restore_volumes" for action in actions):
@@ -671,7 +832,8 @@ class AzanCoordinator:
             self._generation += 1
             try:
                 if self._active is not None:
-                    self._active.cancel()
+                    if not self._recitation_interrupted:
+                        self._active.cancel()
                     await asyncio.gather(self._active, return_exceptions=True)
                 if self._state["playing"] or self._state["pending_dua"]:
                     self._state["playing"] = None

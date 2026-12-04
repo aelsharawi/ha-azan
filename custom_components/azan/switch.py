@@ -6,23 +6,25 @@ from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import STATE_ON
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from .coordinator import AzanConfigEntry, AzanCoordinator
 from .prayer_times import PRAYERS
+from .recitations import Recitation
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: AzanConfigEntry, async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Create ten per-prayer switches and one entry-wide mute switch."""
+    """Create prayer and recitation switches and one entry-wide mute switch."""
     coordinator = entry.runtime_data
     async_add_entities([
         *(PrayerSwitch(coordinator, kind, prayer)
           for prayer in PRAYERS for kind in ("azan", "reminder")),
         PrayerSwitch(coordinator, "mute"),
+        *(RecitationSwitch(coordinator, item) for item in coordinator.recitations.values()),
     ])
 
 
@@ -65,3 +67,21 @@ class PrayerSwitch(SwitchEntity, RestoreEntity):
         """Turn this schedule switch off."""
         self._set(False)
         self.async_write_ha_state()
+
+
+class RecitationSwitch(PrayerSwitch):
+    """Restore whether a recitation is scheduled."""
+
+    _attr_icon = "mdi:book-open-variant"
+
+    def __init__(self, coordinator: AzanCoordinator, item: Recitation) -> None:
+        super().__init__(coordinator, "recitation")
+        self.item = item
+        self._attr_translation_placeholders = {"name": item.name}
+        self._attr_unique_id = f"{coordinator.entry.entry_id}_recitation_{item.id}"
+
+    @callback
+    def _set(self, enabled: bool) -> None:
+        self._attr_is_on = enabled
+        self.coordinator.recitations_enabled[self.item.id] = enabled
+        self.coordinator.async_reschedule()
