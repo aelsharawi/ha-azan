@@ -22,12 +22,22 @@ Azan plays the Islamic call to prayer on Amazon Echo and Home Assistant media pl
 
 ## Install
 
-### HACS custom repository
+### Home Assistant Marketplace (2026.11 and later)
+
+[![Open Azan in the Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=aelsharawi&repository=ha-azan&category=integration)
+
+1. Open the button, or go to **Settings → Marketplace → Add from link** and enter `https://github.com/aelsharawi/ha-azan`.
+2. Connect GitHub if prompted. If Home Assistant asks for a type, select **Integration**.
+3. Open **Azan**, select **Install**, and restart Home Assistant when prompted.
+4. Open **Settings → Devices & services → Add integration** and select **Azan**.
+
+If you already installed Azan through HACS, Home Assistant migrates it to Marketplace when you update to 2026.11. [Home Assistant Marketplace instructions](https://www.home-assistant.io/integrations/marketplace/#coming-from-hacs)
+
+### HACS (Home Assistant 2024.12 through 2026.10)
 
 1. In HACS, open the menu and choose **Custom repositories**.
-2. Enter `https://github.com/aelsharawi/ha-azan` and select **Integration** as the category.
-3. Open **Azan**, download it, and restart Home Assistant.
-4. Open **Settings → Devices & services → Add integration** and select **Azan**.
+2. Add `https://github.com/aelsharawi/ha-azan` with category **Integration**.
+3. Download **Azan**, restart Home Assistant, then add **Azan** in **Settings → Devices & services**.
 
 ### Manual installation
 
