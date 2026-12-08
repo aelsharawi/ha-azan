@@ -96,15 +96,15 @@
         }
       },
       "echo_ready": {
-        "title": "Echo URL check passed",
-        "description": "Home Assistant could open the audio path over HTTPS without signing in. Use the speaker test to check playback.",
+        "title": "Use this Echo URL?",
+        "description": "Echo will use the selected HTTPS address. Use the speaker test to check playback.",
         "data": {
           "echo_action": "Echo setup"
         }
       },
       "echo_reachability": {
         "title": "Check Echo access",
-        "description": "Echo needs a public HTTPS address. Enable Home Assistant Cloud remote access or enter your public HTTPS base URL, then choose Retry. You can also continue without Echo.",
+        "description": "Echo needs a public HTTPS address. You can enter your public base URL and retry, use the URL anyway if it works from outside your home network, or continue without Echo.",
         "data": {
           "echo_action": "Echo setup",
           "echo_url": "Public HTTPS base URL"
@@ -132,14 +132,16 @@
         "title": "Play a short test?",
         "description": "Play a six-second chime on your selected speakers, or skip straight to finish.",
         "data": {
-          "test_action": "Playback test"
+          "test_action": "Playback test",
+          "test_prayer": "Prayer volume to test"
         }
       },
       "wizard_test_results": {
         "title": "Playback test results",
         "description": "**Started or accepted:** {successful}\n\n**Could not start or confirm:** {failed}\n\nListen for the chime to confirm that an Echo actually played it.",
         "data": {
-          "test_action": "Playback test"
+          "test_action": "Playback test",
+          "test_prayer": "Prayer volume to test"
         }
       }
     },
@@ -151,11 +153,13 @@
       "voice_write_failed": "Home Assistant could not save the recording. Check storage space and permissions.",
       "voice_missing": "Choose a file from the current list.",
       "voice_required": "Choose at least one recording or return to pick another source.",
-      "echo_unreachable": "The public HTTPS check failed. Check your certificate and make sure /local/azan/ is reachable without a login, including from Home Assistant.",
+      "echo_unreachable": "Home Assistant could not reach the audio path over HTTPS. Check that /local/azan/ is accessible without signing in from outside your home network.",
       "alexa_not_loaded": "The Alexa Media Player notification action is unavailable. Check that the integration is installed, loaded and signed in.",
       "ffmpeg_missing": "Install FFmpeg where Home Assistant runs, then retry.",
       "chime_write_failed": "Could not save the chime. Check storage and permissions, or turn off the reminder.",
-      "invalid_source": "Enter an HTTP(S) URL or a recording path under the www folder."
+      "invalid_source": "Enter an HTTP(S) URL or a recording path under the www folder.",
+      "invalid_echo_url": "Enter a public HTTPS base URL without credentials, a query, or a fragment.",
+      "location_in_use": "Azan is already configured for these coordinates. Enter a different latitude or longitude."
     },
     "abort": {
       "already_configured": "Azan is already configured for these coordinates."
@@ -394,15 +398,15 @@
         }
       },
       "echo_ready": {
-        "title": "Echo URL check passed",
-        "description": "Home Assistant could open the audio path over HTTPS without signing in. Use the speaker test to check playback.",
+        "title": "Use this Echo URL?",
+        "description": "Echo will use the selected HTTPS address. Use the speaker test to check playback.",
         "data": {
           "echo_action": "Echo setup"
         }
       },
       "echo_reachability": {
         "title": "Check Echo access",
-        "description": "Echo needs a public HTTPS address. Enable Home Assistant Cloud remote access or enter your public HTTPS base URL, then choose Retry. You can also continue without Echo.",
+        "description": "Echo needs a public HTTPS address. You can enter your public base URL and retry, use the URL anyway if it works from outside your home network, or continue without Echo.",
         "data": {
           "echo_action": "Echo setup",
           "echo_url": "Public HTTPS base URL"
@@ -419,25 +423,34 @@
         "title": "Reminders and volume",
         "description": "The reminder plays a short chime or sends a Home Assistant notification. The dua plays when you select a dua recording.",
         "data": {
-          "reminder": "Remind me 15 minutes before each prayer except Fajr",
           "dua": "Play the selected dua after the azan",
           "restore_volume": "Restore speaker volume after playback",
-          "fajr_volume": "Fajr volume (0 to 1)",
-          "other_volume": "Volume for the other prayers (0 to 1)"
+          "fajr_volume": "Fajr volume",
+          "fajr_reminder_minutes": "Fajr reminder lead time (minutes)",
+          "dhuhr_reminder_minutes": "Dhuhr reminder lead time (minutes)",
+          "dhuhr_volume": "Dhuhr volume",
+          "asr_reminder_minutes": "Asr reminder lead time (minutes)",
+          "asr_volume": "Asr volume",
+          "maghrib_reminder_minutes": "Maghrib reminder lead time (minutes)",
+          "maghrib_volume": "Maghrib volume",
+          "isha_reminder_minutes": "Isha reminder lead time (minutes)",
+          "isha_volume": "Isha volume"
         }
       },
       "wizard_test": {
         "title": "Play a short test?",
         "description": "Play a six-second chime on your selected speakers, or skip straight to finish.",
         "data": {
-          "test_action": "Playback test"
+          "test_action": "Playback test",
+          "test_prayer": "Prayer volume to test"
         }
       },
       "wizard_test_results": {
         "title": "Playback test results",
         "description": "**Started or accepted:** {successful}\n\n**Could not start or confirm:** {failed}\n\nListen for the chime to confirm that an Echo actually played it.",
         "data": {
-          "test_action": "Playback test"
+          "test_action": "Playback test",
+          "test_prayer": "Prayer volume to test"
         }
       }
     },
@@ -455,10 +468,12 @@
       "voice_write_failed": "Home Assistant could not save the recording. Check storage space and permissions.",
       "voice_missing": "Choose a file from the current list.",
       "voice_required": "Choose at least one recording or return to pick another source.",
-      "echo_unreachable": "The public HTTPS check failed. Check your certificate and make sure /local/azan/ is reachable without a login, including from Home Assistant.",
+      "echo_unreachable": "Home Assistant could not reach the audio path over HTTPS. Check that /local/azan/ is accessible without signing in from outside your home network.",
       "alexa_not_loaded": "The Alexa Media Player notification action is unavailable. Check that the integration is installed, loaded and signed in.",
       "ffmpeg_missing": "Install FFmpeg where Home Assistant runs, then retry.",
-      "chime_write_failed": "Could not save the chime. Check storage and permissions, or turn off the reminder."
+      "chime_write_failed": "Could not save the chime. Check storage and permissions, or turn off the reminder.",
+      "invalid_echo_url": "Enter a public HTTPS base URL without credentials, a query, or a fragment.",
+      "location_in_use": "Azan is already configured for these coordinates. Enter a different latitude or longitude."
     },
     "progress": {
       "download_voices": "Downloading and verifying the recordings…",
@@ -720,7 +735,8 @@
       "options": {
         "continue": "Use Echo",
         "retry": "Retry",
-        "skip": "Skip Echo for now"
+        "skip": "Skip Echo for now",
+        "use_anyway": "Use this URL anyway"
       }
     },
     "test_action": {

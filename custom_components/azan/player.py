@@ -382,9 +382,10 @@ class AlexaPlayer(Player):
             {"message": message, "target": [self.entity_id], "data": data}, blocking=True,
         )
 
-    async def play(self, parts: list[Part], base_url: str, volume: float, chime: bool) -> None:
+    async def play(self, parts: list[Part], base_url: str, volume: float | None, chime: bool) -> None:
         """Set volume and send each part only after the preceding part ends."""
-        await self.set_volume(volume)
+        if volume is not None:
+            await self.set_volume(volume)
         if chime:
             await self._notify(ssml_chime(), type="announce", method="speak")
             # Echo needs the chime to finish or it clips the start of the next clip.
@@ -398,9 +399,9 @@ class AlexaPlayer(Player):
 class GenericPlayer(Player):
     """Play an original audio recording through the media player domain."""
 
-    async def play(self, url: str, volume: float, *, timeout: int = 600) -> bool:
+    async def play(self, url: str, volume: float | None, *, timeout: int = 600) -> bool:
         """Start media, report whether it started, and wait for it to finish."""
-        if self.supports_volume():
+        if volume is not None and self.supports_volume():
             await self.set_volume(volume)
         # No announce mode: several players (e.g. Sonos) never report "playing" for
         # announcements, so the dua could start before the azan has finished.

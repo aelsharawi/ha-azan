@@ -32,6 +32,7 @@ from homeassistant.util import dt as dt_util
 from . import hijri, recovery
 from .audio import Part
 from .const import (
+    CONF_CONFIRMED_ECHO_URL,
     DEFAULT_RECITATION_VOLUME,
     DEFAULT_VOLUME,
     DEFAULT_WAIT_SECONDS,
@@ -237,7 +238,9 @@ class AzanCoordinator:
         await self._check_voices()
         selected = any(speaker["type"] == "alexa" for speaker in self.speakers)
         await self._repairs.check_echo(
-            selected, alexa_base_url(self.hass, self.options.get("external_base_url")) if selected else None,
+            selected,
+            alexa_base_url(self.hass, self.options.get("external_base_url")) if selected else None,
+            self.options.get(CONF_CONFIRMED_ECHO_URL),
         )
 
     @callback

@@ -21,6 +21,7 @@ from homeassistant.helpers.selector import (
 from homeassistant.helpers.translation import async_get_translations
 
 from .const import (
+    CONF_CONFIRMED_ECHO_URL,
     DEFAULT_RECITATION_VOLUME,
     DEFAULT_VOLUME,
     DEFAULT_WAIT_SECONDS,
@@ -235,6 +236,8 @@ class AzanOptionsFlow(SetupWizard, config_entries.OptionsFlow):
             if notify and (domain != "notify" or not valid_service or service != service.lower()):
                 errors["notify_service"] = "invalid_notify_service"
             if not errors:
+                if self._options.get(CONF_CONFIRMED_ECHO_URL) != external.rstrip("/"):
+                    self._options.pop(CONF_CONFIRMED_ECHO_URL, None)
                 self._options.update(
                     external_base_url=external, notify_service=notify,
                     wait_for_speaker_seconds=int(user_input["wait_for_speaker_seconds"]),

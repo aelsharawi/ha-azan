@@ -55,11 +55,11 @@ Add **Azan** from **Settings → Devices & services → Add integration**. The d
    <!-- screenshot: wizard speaker approval -->
 3. **Recordings.** Submit **Download now** to approve the recommended recordings and their licences. Fajr has its own azan. The wizard verifies each download and saves it to `/config/www/azan/packs`. Select **Choose recordings per prayer or change storage** to swap voices, mix licensed and personal recordings, or use the configured local media directory (typically `/media/azan`). You can also choose existing MP3, M4A, OGG or WAV files from Home Assistant media or `/config/www/azan`, or enter HTTP(S) URLs. Add your own dua recording if you want one to play after the azan. [Recording credits](CREDITS.md#licensed-voice-catalogue)
    <!-- screenshot: wizard recording licence and download consent -->
-4. **Echo access.** If you selected an Echo, the wizard checks Home Assistant Cloud first, then your configured external HTTPS address. If neither works, you can provide a public HTTPS address, retry, or continue without Echo. Azan converts the selected recordings once it verifies access.
+4. **Echo access.** If you selected an Echo, the wizard can check your saved address, Home Assistant Cloud, or your configured external HTTPS address. If the check fails, you can retry with a public HTTPS address or continue without Echo. If the address works from outside your home network, choose **Use this URL anyway** to keep your Echo speakers.
    <!-- screenshot: wizard Echo reachability result -->
 5. **Reminders and volume.** By default, Azan plays a short chime or sends a notification 15 minutes before each prayer except Fajr. It plays a dua when a recording is selected, restores the previous speaker volume, and uses 50% for Fajr and 70% for other prayers.
    <!-- screenshot: wizard reminders and volumes -->
-6. **Test and finish.** Play a six-second chime on the chosen speakers or skip directly to finish. The result shows which media players reported playback and which Echo devices accepted the request. Listen for the chime to verify Echo playback.
+6. **Test and finish.** Choose a prayer volume for the six-second test chime or skip directly to finish. Speakers that do not report their volume play at their current level. The result shows which media players reported playback and which Echo devices accepted the request. Listen for the chime to verify Echo playback.
    <!-- screenshot: wizard playback results -->
 
 Home Assistant serves the web-folder copies under `/local/azan/` without a login. Private media keeps originals in the configured media directory. Echo still needs public HTTPS access to the converted copies. Recording credits appear in the `voice_attributions` attribute of the **Next prayer** sensor.

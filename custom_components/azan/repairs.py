@@ -63,14 +63,17 @@ class AzanRepairs:
                 count += 1
         return count
 
-    async def check_echo(self, selected: bool, base_url: str | None) -> None:
+    async def check_echo(
+        self, selected: bool, base_url: str | None, confirmed_url: str | None = None,
+    ) -> None:
         """Check Alexa Media Player, FFmpeg and the URL used by Echo speakers."""
         ffmpeg = selected and await self.hass.async_add_executor_job(which, "ffmpeg")
         self._issue("ffmpeg_missing", selected and not ffmpeg)
         self.check_alexa_service(selected)
         unreachable = selected and (
-            not base_url or bool(getattr(self.hass, "http", None)) and not await probe_echo_url(
-                self.hass, base_url,
+            not base_url or (
+                base_url != confirmed_url and bool(getattr(self.hass, "http", None))
+                and not await probe_echo_url(self.hass, base_url)
             )
         )
         self._issue("echo_url_unreachable", unreachable)

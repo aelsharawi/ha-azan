@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
-import mimetypes
 import os
 import wave
 from contextlib import suppress
@@ -20,7 +19,7 @@ from uuid import uuid4
 from aiohttp import ClientError, ClientTimeout, hdrs
 from homeassistant.components import media_source
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.components.media_player.const import MediaPlayerEntityFeature
+from homeassistant.components.media_player.const import MediaClass, MediaPlayerEntityFeature
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -153,10 +152,11 @@ def echo_url_candidates(hass: HomeAssistant, override: str = "") -> list[str]:
         with suppress(CloudNotAvailable):
             cloud = async_remote_ui_url(hass)
     urls = (override, cloud, hass.config.external_url or "")
-    return list(dict.fromkeys(url.rstrip("/") for url in urls if _public_https(url)))
+    return list(dict.fromkeys(url.rstrip("/") for url in urls if is_public_https(url)))
 
 
-def _public_https(url: str) -> bool:
+def is_public_https(url: str) -> bool:
+    """Check that the address has the form of a public HTTPS URL."""
     if not valid_external_url(url):
         return False
     host = (urlsplit(url).hostname or "").rstrip(".")
@@ -175,7 +175,7 @@ def _write_probe(path: Path, token: bytes) -> None:
 
 async def probe_echo_url(hass: HomeAssistant, base_url: str) -> bool:
     """Check that the HTTPS URL serves a new static file without authentication."""
-    if not _public_https(base_url):
+    if not is_public_https(base_url):
         return False
     token = uuid4().hex
     body = token.encode()
@@ -184,15 +184,21 @@ async def probe_echo_url(hass: HomeAssistant, base_url: str) -> bool:
     try:
         await ensure_azan_hosting(hass)
         await hass.async_add_executor_job(_write_probe, path, body)
-        async with async_get_clientsession(hass).head(
-            f"{base_url.rstrip('/')}/local/azan/{relative}",
-            allow_redirects=False, timeout=ClientTimeout(total=8),
+        session = async_get_clientsession(hass)
+        url = f"{base_url.rstrip('/')}/local/azan/{relative}"
+        timeout = ClientTimeout(total=8)
+        async with session.head(url, allow_redirects=False, timeout=timeout) as response:
+            if response.status == 200:
+                return response.headers.get(hdrs.CONTENT_LENGTH) in (None, str(len(body)))
+        async with session.get(
+            url, headers={hdrs.RANGE: "bytes=0-0"}, allow_redirects=False, timeout=timeout,
         ) as response:
-            return response.status == 200 and response.headers.get(hdrs.CONTENT_LENGTH) == str(len(body))
+            return response.status in (200, 206)
     except (ClientError, OSError, TimeoutError):
         return False
     finally:
-        await hass.async_add_executor_job(path.unlink, True)
+        with suppress(OSError):
+            await hass.async_add_executor_job(path.unlink, True)
 
 
 def media_root(hass: HomeAssistant) -> tuple[str, Path] | None:
@@ -219,7 +225,7 @@ def _scan_directories(www: Path, directories: dict[str, str]) -> dict[str, str]:
                 subdirs[:] = [item for item in subdirs if item not in {"cache", "system"}]
             for name in sorted(names):
                 path = Path(directory, name)
-                if path.suffix.lower() in AUDIO_EXTENSIONS and not path.is_symlink():
+                if path.suffix.lower() in AUDIO_EXTENSIONS and not path.is_symlink() and path.is_file():
                     relative = path.relative_to(root).as_posix()
                     files[f"{prefix}{relative}"] = f"{label} / {relative}"
                     if len(files) >= 500:
@@ -249,18 +255,12 @@ async def scan_recordings(hass: HomeAssistant) -> dict[str, str]:
             continue
         for child in folder.children or ():
             source = child.media_content_id
-            if (
-                not source.startswith("media-source://")
-                or source.removesuffix("/") == "media-source://media_source"
-                or source.startswith("media-source://media_source/")
-            ):
+            if not source.startswith("media-source://"):
                 continue
-            extension = Path(source).suffix.lower()
-            mime_type = child.media_content_type
-            audio = extension in AUDIO_EXTENSIONS or mime_type in {
-                mimetypes.types_map.get(ext) for ext in AUDIO_EXTENSIONS
-            }
-            if child.can_play and audio:
+            provider, _, path = source.removeprefix("media-source://").partition("/")
+            if provider in {"media_source", "radio_browser"} or child.media_class == MediaClass.CHANNEL:
+                continue
+            if child.can_play and not child.can_expand and Path(path).suffix.lower() in AUDIO_EXTENSIONS:
                 files.setdefault(source, child.title)
                 if len(files) >= 500:
                     break
@@ -298,7 +298,7 @@ async def ensure_chime(hass: HomeAssistant) -> None:
 
 
 async def test_speakers(
-    hass: HomeAssistant, speakers: list[Speaker], base_url: str,
+    hass: HomeAssistant, speakers: list[Speaker], base_url: str, volume: float,
 ) -> dict[str, bool]:
     """Send the short chime through the usual generic or Echo playback path."""
     await ensure_chime(hass)
@@ -313,18 +313,17 @@ async def test_speakers(
         entity_id = speaker["entity_id"]
         echo = speaker["type"] == "alexa"
         player = (AlexaPlayer if echo else GenericPlayer)(hass, entity_id)
-        if not await player.wait_available(0):
+        if (echo and not echo_parts) or not await player.wait_available(0):
             return False
         saved_volume = player.volume() if player.supports_volume() else None
+        test_volume = speaker.get("volume_override", volume) if saved_volume is not None else None
         try:
             async with asyncio.timeout(20):
                 if echo:
-                    if not echo_parts:
-                        return False
-                    await player.play(echo_parts, base_url, speaker.get("volume_override", 0.5), False)
+                    await player.play(echo_parts, base_url, test_volume, False)
                     return True
                 url = await generic_url(hass, CHIME_SOURCE, entity_id)
-                return await player.play(url, speaker.get("volume_override", 0.5), timeout=18)
+                return await player.play(url, test_volume, timeout=18)
         except (HomeAssistantError, ValueError, OSError, TimeoutError):
             return False
         finally:

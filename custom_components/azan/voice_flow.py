@@ -164,6 +164,8 @@ class VoiceFlow:
         if "files" in self._source_modes.values() and self._files is None:
             self._files = await scan_recordings(self.hass)
         files = self._files or {}
+        if not files and "urls" not in self._source_modes.values():
+            return await self.async_step_voice_files_empty()
         errors = {}
         if user_input is not None:
             if user_input.get("back"):
@@ -184,8 +186,7 @@ class VoiceFlow:
                     return await self._confirm_or_save()
                 errors["base"] = "voice_required"
         labels = await self._selector_options("voice_mode", ("off",))
-        empty = not files and "urls" not in self._source_modes.values()
-        fields = {vol.Optional("back", default=empty): BooleanSelector()}
+        fields = {vol.Optional("back", default=False): BooleanSelector()}
         for slot, mode in self._source_modes.items():
             existing = self._existing_source(slot)
             if mode == "files" and files:
@@ -205,10 +206,23 @@ class VoiceFlow:
                     ("http://", "https://"),
                 ) else "")] = TextSelector()
         return self.async_show_form(
-            step_id="voice_sources" if files or "urls" in self._source_modes.values()
-            else "voice_files_empty",
+            step_id="voice_sources",
             data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), user_input),
             errors=errors,
+        )
+
+    async def async_step_voice_files_empty(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> FlowResult:
+        """Return to the source menu or look for newly added recordings."""
+        if user_input is not None:
+            self._files = None
+            if user_input.get("back", True):
+                return await self.async_step_voices()
+            return await self.async_step_voice_sources()
+        return self.async_show_form(
+            step_id="voice_files_empty",
+            data_schema=vol.Schema({vol.Optional("back", default=True): BooleanSelector()}),
         )
 
     async def _confirm_or_save(self) -> FlowResult:

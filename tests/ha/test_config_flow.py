@@ -46,8 +46,9 @@ async def test_user_setup_and_duplicate(hass):
 
     second = await _start(hass)
     result = await hass.config_entries.flow.async_configure(second["flow_id"], {})
-    assert result["type"] == FlowResultType.ABORT
-    assert result["reason"] == "already_configured"
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "location_advanced"
+    assert result["errors"] == {"base": "location_in_use"}
 
 
 async def test_custom_angles_and_invalid_zone(hass):
