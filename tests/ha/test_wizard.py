@@ -88,9 +88,15 @@ async def test_default_speakers(hass):
     _speaker(hass, "cast", "Television", device_class="tv", supported_features=features)
     _speaker(hass, "cast", "Group", cast_type="group", supported_features=features)
     _speaker(hass, "alexa_media", "Offline", state="unavailable")
+    play = MediaPlayerEntityFeature.PLAY_MEDIA
+    bluetooth = _speaker(hass, "mpd", "Bluetooth", device_class="speaker", supported_features=play)
+    _speaker(hass, "mpd", "No playback", device_class="speaker")
+    _speaker(hass, "mpd", "Receiver", device_class="receiver", supported_features=play)
     players = detect_speakers(hass)
-    assert len(players) == 5
-    assert {speaker.entity_id for speaker in players if speaker.recommended} == {echo, cast}
+    assert len(players) == 8
+    assert {speaker.entity_id for speaker in players if speaker.recommended} == {
+        echo, cast, bluetooth,
+    }
 
 
 @pytest.fixture
