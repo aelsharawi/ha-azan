@@ -52,6 +52,9 @@ def location_id(location: dict[str, Any]) -> str:
     return f"{location['latitude']:.3f}_{location['longitude']:.3f}"
 
 
+SETUP_VIDEO_URL = "https://github.com/aelsharawi/ha-azan#setup-video"
+
+
 class SetupWizard(VoiceFlow):
     """Collect a complete timetable, speakers and audio setup."""
 
@@ -103,6 +106,7 @@ class SetupWizard(VoiceFlow):
             "latitude": f"{location['latitude']:.3f}", "longitude": f"{location['longitude']:.3f}",
             "time_zone": location["time_zone"], "method": convention.name, "school": school["label"],
             "country": self.hass.config.country or "—", "date": day.isoformat(),
+            "video_url": SETUP_VIDEO_URL,
         }
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> FlowResult:
