@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- Added the Azan icon (`custom_components/azan/brand/`), shown in Home Assistant 2026.3 and later and in HACS.
+- The HACS validation now runs with every check enabled, as required for the HACS default store.
+
 ## 0.4.0
 
 - Added guided setup with suggested prayer calculations, today’s timetable, speaker discovery, and an optional playback test.
