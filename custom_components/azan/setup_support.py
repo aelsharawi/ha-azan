@@ -122,7 +122,10 @@ def detect_speakers(hass: HomeAssistant) -> list[DetectedSpeaker]:
             and not group_or_tv
             and (
                 kind == "alexa" or bool(features & MediaPlayerEntityFeature.MEDIA_ANNOUNCE)
-                or kind == "cast" and attributes.get("device_class") == "speaker"
+                # Any integration's player that declares itself a speaker and can play a URL,
+                # e.g. Bluetooth speakers exposed through Music Assistant, MPD or Squeezelite.
+                or attributes.get("device_class") == "speaker"
+                and bool(features & MediaPlayerEntityFeature.PLAY_MEDIA)
             )
         )
         speakers.append(DetectedSpeaker(entity_id, name or entity_id, kind, recommended))
