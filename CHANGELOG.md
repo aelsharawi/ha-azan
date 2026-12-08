@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2
+
+- The setup wizard now pre-selects any speaker that can play media, including Bluetooth speakers exposed through Music Assistant, MPD or Squeezelite.
+- Added a one-minute setup video, linked from the README and from the wizard’s first step.
+
 ## 0.4.1
 
 - Added the Azan icon (`custom_components/azan/brand/`), shown in Home Assistant 2026.3 and later and in HACS.
