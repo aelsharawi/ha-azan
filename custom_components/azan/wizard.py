@@ -137,6 +137,8 @@ class SetupWizard(VoiceFlow):
         errors = {"base": location_error} if location_error else {}
         if user_input is not None:
             changed = {**current, **user_input}
+            # Selector values are translation keys, which may not contain spaces; storage keeps the rule names.
+            changed["high_lat"] = changed["high_lat"].replace("_", " ")
             changed["time_zone"] = changed["time_zone"].strip()
             changed["name"] = changed["name"].strip() or DEFAULT_NAME
             try:
@@ -161,8 +163,8 @@ class SetupWizard(VoiceFlow):
                 vol.Required("school", default=current["school"]): select(
                     ["shafi", "hanafi"], translation_key="school",
                 ),
-                vol.Required("high_lat", default=current["high_lat"]): select(
-                    list(HIGH_LAT_RULES), translation_key="high_lat",
+                vol.Required("high_lat", default=current["high_lat"].replace(" ", "_")): select(
+                    [rule.replace(" ", "_") for rule in HIGH_LAT_RULES], translation_key="high_lat",
                 ),
             }), user_input),
             errors=errors,

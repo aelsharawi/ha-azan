@@ -766,9 +766,9 @@
     "high_lat": {
       "options": {
         "none": "None",
-        "middle of the night": "Middle of the night",
-        "one seventh": "One seventh",
-        "angle based": "Angle based"
+        "middle_of_the_night": "Middle of the night",
+        "one_seventh": "One seventh",
+        "angle_based": "Angle based"
       }
     }
   },
