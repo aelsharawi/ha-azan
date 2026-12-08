@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "أكّد موقعك",
-        "description": "**{date} · {time_zone} · {country}** ({latitude}، {longitude})\n\n{method} · مذهب حساب العصر: {school}\n\nالفجر **{fajr}** · الظهر **{dhuhr}** · العصر **{asr}** · المغرب **{maghrib}** · العشاء **{isha}**.\n\nاضغط «إرسال» للمتابعة، أو فعّل «خيارات متقدمة» لتعديل الموقع أو طريقة الحساب.",
+        "description": "**{date} · {time_zone} · {country}** ({latitude}، {longitude})\n\n{method} · مذهب حساب العصر: {school}\n\nالفجر **{fajr}** · الظهر **{dhuhr}** · العصر **{asr}** · المغرب **{maghrib}** · العشاء **{isha}**.\n\nاضغط «إرسال» للمتابعة، أو فعّل «خيارات متقدمة» لتعديل الموقع أو طريقة الحساب.\n\n[شاهد فيديو الإعداد (دقيقة واحدة)](https://github.com/aelsharawi/ha-azan#setup-video)",
         "data": {
           "advanced": "خيارات متقدمة"
         }

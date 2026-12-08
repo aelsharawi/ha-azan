@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Confirm your location",
-        "description": "**{date} · {time_zone} · {country}** ({latitude}, {longitude})\n\n{method} · Asr school: {school}\n\nFajr **{fajr}** · Dhuhr **{dhuhr}** · Asr **{asr}** · Maghrib **{maghrib}** · Isha **{isha}**.\n\nSubmit to accept, or turn on Advanced to edit the location or calculation.",
+        "description": "**{date} · {time_zone} · {country}** ({latitude}, {longitude})\n\n{method} · Asr school: {school}\n\nFajr **{fajr}** · Dhuhr **{dhuhr}** · Asr **{asr}** · Maghrib **{maghrib}** · Isha **{isha}**.\n\nSubmit to accept, or turn on Advanced to edit the location or calculation.\n\n[Watch the one-minute setup video](https://github.com/aelsharawi/ha-azan#setup-video)",
         "data": {
           "advanced": "Advanced"
         }

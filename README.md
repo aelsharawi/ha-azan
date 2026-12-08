@@ -47,6 +47,12 @@ If you already installed Azan through HACS, Home Assistant migrates it to Market
 
 ## Click-through setup
 
+### Setup video
+
+[![Watch the one-minute setup video](docs/setup-video.jpg)](https://github.com/aelsharawi/ha-azan/releases/download/v0.4.1/azan-setup.mp4)
+
+A one-minute narrated walkthrough of the wizard, with captions. [Download or play the MP4](https://github.com/aelsharawi/ha-azan/releases/download/v0.4.1/azan-setup.mp4) (1080p, 3.8 MB).
+
 Add **Azan** from **Settings → Devices & services → Add integration**. The defaults work with a detected speaker that can reach Home Assistant. Each screen is ready to submit.
 
 1. **Location.** Review today’s five prayer times. The wizard uses Home Assistant’s coordinates, time zone and country. It suggests a calculation method, Asr school and a high-latitude adjustment when needed. Turn on **Advanced** to edit these settings or enter custom Fajr and Isha angles.
@@ -177,7 +183,7 @@ A completed azan stays completed even if its dua was pending. The mute switch al
 
 <div dir="rtl" lang="ar">
 
-بعد إضافة «الأذان» من «الإعدادات ← الأجهزة والخدمات»، يعرض معالج الإعداد مواقيت اليوم وفق موقع هوم أسيستنت والمنطقة الزمنية والبلد. راجع المواقيت، ثم وافق على مكبرات الصوت المكتشفة، واختر تنزيل التسجيلات المرخّصة، ومنها أذان مستقل للفجر. يمكنك أيضًا اختيار ملفات موجودة على هوم أسيستنت أو إدخال روابط. إذا اخترت إيكو، يتحقّق المعالج من إمكانية وصوله إلى الصوت عبر HTTPS. بعدها يمكنك ضبط التذكيرات ومستويات الصوت، وتشغيل نغمة اختبار قصيرة، ثم إكمال الإعداد. إذا لم تختر مكبرات، تصلك إشعارات الصلاة داخل هوم أسيستنت.
+بعد إضافة «الأذان» من «الإعدادات ← الأجهزة والخدمات»، يعرض معالج الإعداد مواقيت اليوم وفق موقع هوم أسيستنت والمنطقة الزمنية والبلد. راجع المواقيت، ثم وافق على مكبرات الصوت المكتشفة، واختر تنزيل التسجيلات المرخّصة، ومنها أذان مستقل للفجر. يمكنك أيضًا اختيار ملفات موجودة على هوم أسيستنت أو إدخال روابط. إذا اخترت إيكو، يتحقّق المعالج من إمكانية وصوله إلى الصوت عبر HTTPS. بعدها يمكنك ضبط التذكيرات ومستويات الصوت، وتشغيل نغمة اختبار قصيرة، ثم إكمال الإعداد. إذا لم تختر مكبرات، تصلك إشعارات الصلاة داخل هوم أسيستنت. [شاهد فيديو الإعداد (دقيقة واحدة، بالإنجليزية مع نص مكتوب على الشاشة)](#setup-video).
 
 التذكير مفعّل افتراضيًا قبل الصلاة بـ١٥ دقيقة عدا الفجر. يمكنك إضافة تسجيل دعاء لتشغيله بعد الأذان. لتغيير الاختيارات لاحقًا، افتح «تهيئة» واختر «إعادة تشغيل معالج الإعداد» أو «تنزيل المزيد من التسجيلات».
 
