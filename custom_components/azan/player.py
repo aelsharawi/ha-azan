@@ -14,9 +14,12 @@ from tempfile import NamedTemporaryFile, mkdtemp
 from urllib.parse import quote, unquote, urlsplit
 
 from aiohttp import ClientError, ClientTimeout
+from homeassistant.components import media_source
+from homeassistant.components.media_player import async_process_play_media_url
 from homeassistant.components.media_player.const import MediaPlayerEntityFeature
 from homeassistant.const import STATE_PLAYING, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, HomeAssistant, State, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.network import NoURLAvailableError, get_url
@@ -33,18 +36,61 @@ from .audio import (
     ssml_audio,
     ssml_chime,
 )
-from .const import CACHE_PATH, CACHE_URL_PATH
+from .const import CACHE_PATH, CACHE_URL_PATH, DOMAIN, PRAYER_CLIP_KINDS, source_key
+from .prayer_times import PRAYERS
 
 _LOGGER = logging.getLogger(__name__)
 _OFFLINE = {STATE_UNAVAILABLE, STATE_UNKNOWN}
 _MAX_DOWNLOAD_MIB = 300
 _MAX_DOWNLOAD_BYTES = _MAX_DOWNLOAD_MIB * 1024 * 1024
+_STAGED_ECHO = f"{DOMAIN}_staged_echo"
+
+
+def prayer_echo_sources(options: dict) -> dict[str, tuple[str, float]]:
+    """Collect the recordings and reminder lead-ins used by the prayer schedule."""
+    return {
+        f"{prayer}_{kind}": (source, 0.7 if kind == "reminder" else 0)
+        for prayer in PRAYERS for kind in PRAYER_CLIP_KINDS
+        if (source := options.get(source_key(prayer, kind)))
+    }
+
+
+def stage_echo_audio(
+    hass: HomeAssistant, location: str, parts: dict[tuple[str, float], list[Part]],
+) -> None:
+    """Hand off freshly converted wizard files to entry setup for one reload."""
+    staged = hass.data.setdefault(_STAGED_ECHO, {})
+    if previous := staged.pop(location, None):
+        previous[1].cancel()
+
+    @callback
+    def expire() -> None:
+        staged.pop(location, None)
+
+    staged[location] = (parts, hass.loop.call_later(120, expire))
+
+
+def take_staged_echo_audio(
+    hass: HomeAssistant, location: str | None,
+) -> dict[tuple[str, float], list[Part]]:
+    """Consume a wizard conversion once."""
+    if staged := hass.data.get(_STAGED_ECHO, {}).pop(location, None):
+        parts, timer = staged
+        timer.cancel()
+        return parts
+    return {}
 
 
 def valid_source(source: str) -> bool:
-    """Accept HTTP(S) URLs and safe paths relative to the www folder."""
+    """Accept HTTP(S), Media Source, and safe local recording paths."""
     try:
         parsed = urlsplit(source)
+        if parsed.scheme == "media-source":
+            return (
+                bool(parsed.netloc and parsed.path.strip("/")) and not parsed.query
+                and not parsed.fragment and ".." not in Path(unquote(parsed.path)).parts
+                and "\x00" not in source
+            )
         if parsed.scheme or parsed.netloc or source.startswith("//"):
             return parsed.scheme in {"http", "https"} and bool(parsed.hostname)
         path = Path(unquote(parsed.path) if source.startswith("/local/") else source)
@@ -91,10 +137,28 @@ def _local_source(www: Path, source: str) -> tuple[Path, str]:
     return resolved, f"/local/{quote(relative.as_posix())}"
 
 
-async def generic_url(hass: HomeAssistant, source: str) -> str:
+def local_media_file(media_dirs: dict[str, str], source: str) -> Path:
+    """Resolve a local Media Source recording within its configured media directory."""
+    key, _, relative = source.removeprefix("media-source://media_source/").partition("/")
+    if key not in media_dirs:
+        raise FileNotFoundError("The recording's media directory is unavailable")
+    root = Path(media_dirs[key]).resolve()
+    path = (root / relative).resolve()
+    path.relative_to(root)
+    if not path.is_file():
+        raise FileNotFoundError("Recording does not exist in the configured media directory")
+    return path
+
+
+async def generic_url(hass: HomeAssistant, source: str, target: str | None = None) -> str:
     """Resolve a configured recording to a URL a generic player can fetch."""
     if urlsplit(source).scheme in {"http", "https"}:
         return source
+    if source.startswith("media-source://"):
+        if source.startswith("media-source://media_source/"):
+            await hass.async_add_executor_job(local_media_file, hass.config.media_dirs, source)
+        media = await media_source.async_resolve_media(hass, source, target)
+        return async_process_play_media_url(hass, media.url)
     _, local_url = await hass.async_add_executor_job(
         _local_source, Path(hass.config.path("www")), source,
     )
@@ -178,6 +242,11 @@ async def _prepare_track(
         if urlsplit(source).scheme in {"http", "https"}:
             src = work / "source"
             await _download(hass, source, src)
+        elif source.startswith("media-source://media_source/"):
+            src = await hass.async_add_executor_job(local_media_file, hass.config.media_dirs, source)
+        elif source.startswith("media-source://"):
+            src = work / "source"
+            await _download(hass, await generic_url(hass, source), src)
         else:
             src, _ = await hass.async_add_executor_job(
                 _local_source, Path(hass.config.path("www")), source,
@@ -198,9 +267,10 @@ async def _prepare_track(
 
 
 async def prepare_audio(
-    hass: HomeAssistant, entry_id: str, sources: dict[str, tuple[str, float]],
+    hass: HomeAssistant, entry_id: str | None, sources: dict[str, tuple[str, float]],
     manifest_lock: asyncio.Lock, *,
     on_prepared: Callable[[tuple[str, float], list[Part]], None] | None = None,
+    prepared: dict[tuple[str, float], list[Part]] | None = None,
 ) -> dict[tuple[str, float], list[Part]]:
     """Convert each distinct source and lead-in, then publish the entry's manifest."""
     tracks: Manifest = {}
@@ -219,17 +289,21 @@ async def prepare_audio(
         return converted
     for key, source in sources.items():
         if source not in converted:
-            try:
-                converted[source] = await _prepare_track(hass, cache, key, *source)
-            except (OSError, ValueError, ClientError, TimeoutError, wave.Error, EOFError) as err:
-                # Avoid logging URLs or download query parameters.
-                detail = str(err) if isinstance(err, ValueError) else type(err).__name__
-                _LOGGER.error("Could not prepare Echo audio for %s: %s", key, detail)
-                converted[source] = []
+            if prepared and prepared.get(source):
+                converted[source] = prepared[source]
+            else:
+                try:
+                    converted[source] = await _prepare_track(hass, cache, key, *source)
+                except (OSError, ValueError, ClientError, TimeoutError, wave.Error, EOFError,
+                        media_source.Unresolvable, HomeAssistantError) as err:
+                    _LOGGER.error("Could not prepare Echo audio for %s: %s", key, type(err).__name__)
+                    converted[source] = []
             if on_prepared:
                 on_prepared(source, converted[source])
         if converted[source]:
             tracks[key] = converted[source]
+    if entry_id is None:
+        return converted
     try:
         async with manifest_lock:
             await hass.async_add_executor_job(_write_manifest, cache, entry_id, tracks)
@@ -308,9 +382,10 @@ class AlexaPlayer(Player):
             {"message": message, "target": [self.entity_id], "data": data}, blocking=True,
         )
 
-    async def play(self, parts: list[Part], base_url: str, volume: float, chime: bool) -> None:
+    async def play(self, parts: list[Part], base_url: str, volume: float | None, chime: bool) -> None:
         """Set volume and send each part only after the preceding part ends."""
-        await self.set_volume(volume)
+        if volume is not None:
+            await self.set_volume(volume)
         if chime:
             await self._notify(ssml_chime(), type="announce", method="speak")
             # Echo needs the chime to finish or it clips the start of the next clip.
@@ -324,9 +399,9 @@ class AlexaPlayer(Player):
 class GenericPlayer(Player):
     """Play an original audio recording through the media player domain."""
 
-    async def play(self, url: str, volume: float, *, timeout: int = 600) -> None:
-        """Start media and wait for it to finish, up to the playback timeout."""
-        if self.supports_volume():
+    async def play(self, url: str, volume: float | None, *, timeout: int = 600) -> bool:
+        """Start media, report whether it started, and wait for it to finish."""
+        if volume is not None and self.supports_volume():
             await self.set_volume(volume)
         # No announce mode: several players (e.g. Sonos) never report "playing" for
         # announcements, so the dua could start before the azan has finished.
@@ -359,9 +434,10 @@ class GenericPlayer(Player):
                     await asyncio.wait_for(asyncio.shield(started), timeout=10)
                 except TimeoutError:
                     _LOGGER.debug("%s did not report playing after Azan was sent", self.entity_id)
-                    return
+                    return False
                 await finished
         except TimeoutError:
             _LOGGER.warning("Timed out waiting for %s to finish Azan audio", self.entity_id)
         finally:
             cancel()
+        return started.done()

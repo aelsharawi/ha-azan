@@ -12,9 +12,12 @@ from functools import partial
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EVENT_SERVICE_REGISTERED, EVENT_SERVICE_REMOVED
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import (
     async_call_later,
@@ -23,27 +26,38 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util
 
 from . import hijri, recovery
 from .audio import Part
 from .const import (
+    CONF_CONFIRMED_ECHO_URL,
     DEFAULT_RECITATION_VOLUME,
     DEFAULT_VOLUME,
     DEFAULT_WAIT_SECONDS,
     DOMAIN,
     EVENT_AZAN,
     EVENT_SPEAKER_UNAVAILABLE,
-    PRAYER_CLIP_KINDS,
     RAMADAN_SOURCE_KEYS,
     RECOVERY_DELAY_SECONDS,
     ClipKind,
     Speaker,
     source_key,
 )
-from .player import AlexaPlayer, GenericPlayer, Player, alexa_base_url, generic_url, prepare_audio
+from .player import (
+    AlexaPlayer,
+    GenericPlayer,
+    Player,
+    alexa_base_url,
+    generic_url,
+    prayer_echo_sources,
+    prepare_audio,
+    take_staged_echo_audio,
+)
 from .prayer_times import PRAYERS, Method, compute_times, next_prayer
 from .recitations import Recitation, RecitationEvent, build_recitation_events, from_options
+from .repairs import AzanRepairs
 from .schedule import DEFAULT_REMINDER_MINUTES, Event, PrayerSettings, build_events, due_events
 
 _LOGGER = logging.getLogger(__name__)
@@ -64,7 +78,7 @@ class Playback:
     def estimated_seconds(self) -> int:
         """Estimate the end of the clip until players report completion."""
         echo_seconds = sum(part.seconds + 1 for part in self.parts) + 1 if self.parts else 0
-        has_generic = any(speaker["type"] == "generic" for speaker in self.speakers)
+        has_generic = any(speaker["type"] != "alexa" for speaker in self.speakers)
         generic_seconds = 180 if has_generic else 0
         return max(echo_seconds, generic_seconds)
 
@@ -82,6 +96,7 @@ class AzanCoordinator:
         self.entry = entry
         self.options = entry.options
         self.speakers: list[Speaker] = self.options.get("speakers", [])
+        self.notifications_only = bool(self.options.get("notifications_only") and not self.speakers)
         self.enabled = dict.fromkeys(PRAYERS, True)
         self.reminders = dict.fromkeys(PRAYERS, True)
         self.recitations = {item.id: item for item in from_options(
@@ -101,6 +116,7 @@ class AzanCoordinator:
         self._date: date
         self._yesterday: dict[str, datetime] = {}
         self._manifest_lock = manifest_lock
+        self._repairs = AzanRepairs(hass, entry.entry_id)
         self._lock = asyncio.Lock()
         self._prayer_waiters = 0
         self._store_lock = asyncio.Lock()
@@ -147,11 +163,7 @@ class AzanCoordinator:
             self._schedule_location_midnight()
 
         if any(speaker["type"] == "alexa" for speaker in self.speakers):
-            sources = {
-                f"{prayer}_{kind}": (source, self._lead_in(kind))
-                for prayer in PRAYERS for kind in PRAYER_CLIP_KINDS
-                if (source := self.options.get(source_key(prayer, kind)))
-            }
+            sources = prayer_echo_sources(self.options)
             sources.update({
                 key: (source, self._lead_in(kind))
                 for (_, kind), key in RAMADAN_SOURCE_KEYS.items()
@@ -164,7 +176,14 @@ class AzanCoordinator:
             loop = asyncio.get_running_loop()
             self._echo_parts = {source: loop.create_future() for source in sources.values()}
             self._background(self._prepare_echo(sources), "prepare Echo clips")
+            self._listeners.extend(
+                self.hass.bus.async_listen(event, self._alexa_service_updated)
+                for event in (EVENT_SERVICE_REGISTERED, EVENT_SERVICE_REMOVED)
+            )
         self._listeners.append(async_at_started(self.hass, self._on_started))
+        self._listeners.append(self.hass.bus.async_listen(
+            er.EVENT_ENTITY_REGISTRY_UPDATED, self._registry_updated,
+        ))
 
     async def _prepare_echo(self, sources: dict[str, tuple[str, float]]) -> None:
         def ready(source: tuple[str, float], parts: list[Part]) -> None:
@@ -174,8 +193,10 @@ class AzanCoordinator:
 
         converted = {}
         try:
+            staged = take_staged_echo_audio(self.hass, self.entry.unique_id)
             converted = await prepare_audio(
                 self.hass, self.entry.entry_id, sources, self._manifest_lock, on_prepared=ready,
+                **({"prepared": staged} if staged else {}),
             )
         finally:
             for source in self._echo_parts:
@@ -191,6 +212,36 @@ class AzanCoordinator:
     @callback
     def _on_started(self, hass: HomeAssistant) -> None:
         self._recovery_timer = async_call_later(hass, RECOVERY_DELAY_SECONDS, self._on_recovery)
+        self._background(self._check_repairs(), "check playback repairs")
+
+    @callback
+    def _registry_updated(self, event: Any) -> None:
+        entity_id = event.data["entity_id"]
+        previous_id = event.data.get("old_entity_id", entity_id)
+        if any(speaker["entity_id"] in {entity_id, previous_id} for speaker in self.speakers):
+            removed = previous_id if event.data["action"] == "remove" or previous_id != entity_id else None
+            self._repairs.check_speakers(self.speakers, removed=removed)
+
+    @callback
+    def _alexa_service_updated(self, event: Any) -> None:
+        if event.data["domain"] == "notify" and event.data["service"] == "alexa_media":
+            self._repairs.check_alexa_service(True)
+
+    async def _check_voices(self) -> None:
+        await self._repairs.check_voices((
+            *(value for key, value in self.options.items() if key.endswith("_source") and value),
+            *(item.source for item in self.recitations.values()),
+        ))
+
+    async def _check_repairs(self) -> None:
+        self._repairs.check_speakers(self.speakers)
+        await self._check_voices()
+        selected = any(speaker["type"] == "alexa" for speaker in self.speakers)
+        await self._repairs.check_echo(
+            selected,
+            alexa_base_url(self.hass, self.options.get("external_base_url")) if selected else None,
+            self.options.get(CONF_CONFIRMED_ECHO_URL),
+        )
 
     @callback
     def _on_recovery(self, _: datetime) -> None:
@@ -429,7 +480,8 @@ class AzanCoordinator:
             return
 
         source = self.options.get(source_key(event.prayer, event.kind))
-        enabled = bool(source) and self._enabled(event.prayer, event.kind)
+        notification = self.notifications_only and event.kind in {"azan", "reminder"}
+        enabled = bool(source or notification) and self._enabled(event.prayer, event.kind)
         interrupted = enabled and self._interrupt_recitation()
         if not enabled or (event.kind in _REMINDER_KINDS and self._playback_busy and not interrupted):
             self._mark_handled(event)
@@ -443,6 +495,9 @@ class AzanCoordinator:
             self._mark_handled(event)
             await self._save()
             if generation == self._generation and self._enabled(event.prayer, event.kind):
+                if notification:
+                    await self._prayer_notification(event)
+                    return
                 dua = (self.options.get(source_key(event.prayer, "dua"))
                        if event.kind == "azan" else None)
                 ramadan_dua = None
@@ -456,6 +511,25 @@ class AzanCoordinator:
                     event.prayer, event.kind, self.speakers, generation,
                     source=source, dua=dua, ramadan_dua=ramadan_dua, automatic=True,
                 )
+
+    async def _prayer_notification(self, event: Event) -> None:
+        translations = await async_get_translations(
+            self.hass, self.hass.config.language, "common", {DOMAIN},
+        )
+        prefix = f"component.{DOMAIN}.common."
+        prayer = translations.get(f"{prefix}{event.prayer}", event.prayer.title())
+        minutes = self._timing[event.prayer]["reminder_minutes"]
+        fallback = "{prayer} is in {minutes} minutes." if event.kind == "reminder" else "It is time for {prayer}."
+        self._event(event.prayer, event.kind, "start")
+        persistent_notification.async_create(
+            self.hass,
+            translations.get(f"{prefix}notification_{event.kind}", fallback).format(
+                prayer=prayer, minutes=minutes,
+            ),
+            title=self.entry.title,
+            notification_id=f"{DOMAIN}_{self.entry.entry_id}",
+        )
+        self._event(event.prayer, event.kind, "end")
 
     async def async_play(
         self, prayer: str, kind: ClipKind, targets: set[str] | None = None,
@@ -552,11 +626,13 @@ class AzanCoordinator:
         self, speakers: list[Speaker], subject: str | Recitation, kind: ClipKind, source: str,
     ) -> Playback:
         playback = Playback()
-        if any(speaker["type"] == "generic" for speaker in speakers):
+        if any(speaker["type"] != "alexa" for speaker in speakers):
             try:
                 playback.generic_url = await generic_url(self.hass, source)
+            except FileNotFoundError:
+                await self._check_voices()
             except (OSError, ValueError, HomeAssistantError) as err:
-                _LOGGER.warning("Could not resolve %s audio: %s", kind, err)
+                _LOGGER.warning("Could not resolve %s audio: %s", kind, type(err).__name__)
         if any(speaker["type"] == "alexa" for speaker in speakers):
             playback.alexa_base = alexa_base_url(self.hass, self.options.get("external_base_url"))
             if playback.alexa_base and (parts := self._echo_parts.get((source, self._lead_in(kind)))):
@@ -596,7 +672,7 @@ class AzanCoordinator:
                 else:
                     await player.play(playback.generic_url, volume)
         except (HomeAssistantError, OSError, ValueError, TimeoutError) as err:
-            _LOGGER.debug("Playback service failed for %s: %s", speaker["entity_id"], err)
+            _LOGGER.debug("Playback service failed for %s: %s", speaker["entity_id"], type(err).__name__)
             await self._notify_failure(speaker, subject, kind, "playback failed")
             return None
         return speaker["entity_id"]

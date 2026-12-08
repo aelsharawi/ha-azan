@@ -34,7 +34,8 @@ LOCATION = {
 }
 
 
-async def test_entry_entities_and_play(hass):
+@patch("custom_components.azan.repairs.probe_echo_url", new_callable=AsyncMock, return_value=True)
+async def test_entry_entities_and_play(_probe, hass):
     entry = MockConfigEntry(domain="azan", data=LOCATION, options={
         "fajr_azan_source": SOURCE,
         "fajr_volume": 0.35,

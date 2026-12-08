@@ -127,6 +127,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: AzanConfigEntry) -> bool
     return True
 
 
+async def async_migrate_entry(hass: HomeAssistant, entry: AzanConfigEntry) -> bool:
+    """Keep the version-one data and options verbatim."""
+    if entry.version == 1:
+        hass.config_entries.async_update_entry(entry, version=2)
+    return entry.version == 2
+
+
 async def _reload_entry(hass: HomeAssistant, entry: AzanConfigEntry) -> None:
     await hass.config_entries.async_reload(entry.entry_id)
 

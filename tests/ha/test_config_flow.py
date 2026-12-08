@@ -19,44 +19,59 @@ LOCATION = {
 }
 
 
-async def test_user_setup_and_duplicate(hass):
-    flow = await hass.config_entries.flow.async_init(
+async def _start(hass):
+    await hass.config.async_update(
+        latitude=LOCATION["latitude"], longitude=LOCATION["longitude"],
+        time_zone=LOCATION["time_zone"], country="EG",
+    )
+    return await hass.config_entries.flow.async_init(
         "azan", context={"source": config_entries.SOURCE_USER},
     )
+
+
+async def test_user_setup_and_duplicate(hass):
+    flow = await _start(hass)
     assert flow["step_id"] == "user"
+    assert flow["description_placeholders"]["fajr"] != "—"
     with patch(
         "custom_components.azan.async_setup_entry", new_callable=AsyncMock, return_value=True,
     ):
-        result = await hass.config_entries.flow.async_configure(flow["flow_id"], LOCATION)
+        for step in ("wizard_no_speakers", "voices", "wizard_extras"):
+            result = await hass.config_entries.flow.async_configure(flow["flow_id"], {})
+            assert result["step_id"] == step
+        result = await hass.config_entries.flow.async_configure(flow["flow_id"], {})
         assert result["type"] == FlowResultType.CREATE_ENTRY
         assert result["result"].unique_id == "30.044_31.236"
+        assert result["result"].options["notifications_only"]
 
-    second = await hass.config_entries.flow.async_init(
-        "azan", context={"source": config_entries.SOURCE_USER},
-    )
-    result = await hass.config_entries.flow.async_configure(second["flow_id"], LOCATION)
-    assert result["type"] == FlowResultType.ABORT
-    assert result["reason"] == "already_configured"
+    second = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(second["flow_id"], {})
+    assert result["type"] == FlowResultType.FORM
+    assert result["step_id"] == "location_advanced"
+    assert result["errors"] == {"base": "location_in_use"}
 
 
 async def test_custom_angles_and_invalid_zone(hass):
-    flow = await hass.config_entries.flow.async_init(
-        "azan", context={"source": config_entries.SOURCE_USER},
-    )
+    flow = await _start(hass)
+    flow_id = flow["flow_id"]
+    result = await hass.config_entries.flow.async_configure(flow_id, {"advanced": True})
+    assert result["step_id"] == "location_advanced"
     result = await hass.config_entries.flow.async_configure(
-        flow["flow_id"], {**LOCATION, "time_zone": "Etc/NoSuchZone"},
+        flow_id, {**LOCATION, "time_zone": "Etc/NoSuchZone"},
     )
     assert result["errors"] == {"time_zone": "invalid_time_zone"}
-    result = await hass.config_entries.flow.async_configure(
-        flow["flow_id"], {**LOCATION, "method": "custom"},
-    )
+    result = await hass.config_entries.flow.async_configure(flow_id, {**LOCATION, "method": "custom"})
     assert result["step_id"] == "custom"
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {"fajr_angle": 19.2, "isha_angle": 17.5},
+    )
+    assert result["step_id"] == "wizard_location"
+    assert result["description_placeholders"]["fajr"] != "—"
     with patch(
         "custom_components.azan.async_setup_entry", new_callable=AsyncMock, return_value=True,
     ):
-        result = await hass.config_entries.flow.async_configure(
-            flow["flow_id"], {"fajr_angle": 19.2, "isha_angle": 17.5},
-        )
+        for _ in range(4):
+            result = await hass.config_entries.flow.async_configure(flow_id, {})
     assert result["type"] == FlowResultType.CREATE_ENTRY
     assert result["data"]["fajr_angle"] == 19.2
 
@@ -70,7 +85,7 @@ async def test_options_detect_alexa(hass):
     options = hass.config_entries.options
     form = await options.async_init(entry.entry_id)
     assert form["type"] == FlowResultType.MENU
-    assert form["menu_options"] == ["settings", "recitations"]
+    assert form["menu_options"] == ["settings", "recitations", "rerun_wizard", "more_voices"]
     form = await options.async_configure(form["flow_id"], {"next_step_id": "settings"})
     assert form["step_id"] == "audio"
     form = await options.async_configure(form["flow_id"], {"fajr_azan_source": "/local/fajr.mp3"})

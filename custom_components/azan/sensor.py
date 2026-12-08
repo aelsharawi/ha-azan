@@ -12,6 +12,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coordinator import AzanConfigEntry, AzanCoordinator
 from .prayer_times import TIME_KEYS
+from .voices import voice_attributions
 
 
 async def async_setup_entry(
@@ -56,7 +57,10 @@ class PrayerSensor(SensorEntity):
             return {"name": event.item.name, "recitation_id": event.item.id}
         if self.key == "next_prayer" and self.coordinator.next is not None:
             prayer, when = self.coordinator.next
-            return {"next_prayer": prayer, "next_time": when.isoformat()}
+            attributes = {"next_prayer": prayer, "next_time": when.isoformat()}
+            if credits := voice_attributions(self.coordinator.options):
+                attributes["voice_attributions"] = credits
+            return attributes
         return None
 
     async def async_added_to_hass(self) -> None:

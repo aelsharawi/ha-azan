@@ -1,0 +1,49 @@
+[
+  {
+    "id": "malmo-fajr",
+    "name": "Malmö Mosque — Besim Azemi",
+    "reciter": "Besim Azemi",
+    "mosque": "Malmö Mosque",
+    "suitability": "fajr",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Eid_al-Fitr_Fajr_azan_at_Malm%C3%B6_Mosque_-_19_August_2012.webm",
+    "download_url": "https://bayt.faith/audio/adhan/fajr.m4a",
+    "licence": "CC-BY-3.0",
+    "attribution": "Eid al-Fitr Fajr azan at Malmö Mosque by Islamic Center Malmö. Audio excerpt trimmed, faded and encoded as AAC by bayt.",
+    "sha256": "89887ccec1eaded6cfb4a95aef4ef30b7616242ffa05102ac25ae6a77837d255",
+    "duration": 243.605
+  },
+  {
+    "id": "beautiful-adhan",
+    "name": "Beautiful adhan — Adam-synagda",
+    "suitability": "regular",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg",
+    "download_url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/b/b0/Beautiful_adhan.ogg/Beautiful_adhan.ogg.mp3",
+    "licence": "CC0-1.0",
+    "attribution": "Beautiful adhan by Adam-synagda. MP3 transcode by Wikimedia Commons.",
+    "sha256": "5b291cdc7dbb95b3dd141220222a0dbf1754458adbc5c62036e54da39ede5a7b",
+    "duration": 154.034
+  },
+  {
+    "id": "aaqib-azeez",
+    "name": "The Adhan — Aaqib Azeez",
+    "suitability": "regular",
+    "source_url": "https://commons.wikimedia.org/wiki/File:The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3",
+    "download_url": "https://upload.wikimedia.org/wikipedia/commons/7/7d/The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3",
+    "licence": "CC0-1.0",
+    "attribution": "The Adhan – Muslim Call to Prayer – Aaqib Azeez, credited to Atcovi on Wikimedia Commons.",
+    "sha256": "0faa59e2028bbb2f60a670b53ec89ffcf628f3c195b43fb41d9bdbc99000c1b3",
+    "duration": 86.513
+  },
+  {
+    "id": "madinah",
+    "name": "Madinah — Prophet’s Mosque",
+    "mosque": "Al-Masjid an-Nabawi",
+    "suitability": "regular",
+    "source_url": "https://commons.wikimedia.org/wiki/File:33937_ejaz215_call-to-prayer-from-the-prophet-s-mo.ogg",
+    "download_url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/7/7c/33937_ejaz215_call-to-prayer-from-the-prophet-s-mo.ogg/33937_ejaz215_call-to-prayer-from-the-prophet-s-mo.ogg.mp3",
+    "licence": "CC-BY-3.0",
+    "attribution": "Call to prayer from the Prophet’s Mosque by ejaz215, via Wikimedia Commons. MP3 transcode by Wikimedia Commons.",
+    "sha256": "b51e6a494b4fd8bdaab4b2811a8a5b08ad29a9c1109a1762a949bc3f8d24cbed",
+    "duration": 186.606
+  }
+]
