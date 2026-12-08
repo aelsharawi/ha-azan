@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Added guided setup with suggested prayer calculations, today’s timetable, speaker discovery, and an optional playback test.
+- Added consent-based, checksum-verified downloads of licensed recordings, with a separate Fajr azan, local media and URL choices, and recording credits on the Next prayer sensor.
+- Added Echo HTTPS verification, optional prayer notifications without speakers, and default reminders and volumes.
+- Added Repairs for missing recordings, speakers, Alexa Media Player, FFmpeg and unreachable Echo URLs. Existing configurations retain their settings on upgrade.
+
 ## 0.3.0
 
 - Added a schedule for Quran recitations and adhkar: fixed-time, weekly, or relative to a prayer, with presets for Al-Kahf on Friday, Al-Mulk after Isha, morning and evening adhkar, and weekly Al-Baqarah. The azan always interrupts a recitation.

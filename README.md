@@ -9,7 +9,8 @@ Azan plays the Islamic call to prayer on Amazon Echo and Home Assistant media pl
 - Suhoor and iftar duas before the Fajr and Maghrib azans in Ramadan, plus an optional suhoor wake-up reminder.
 - Quran and adhkar schedules with fixed times, weekly repeats, prayer-relative offsets, and five presets.
 - 23 calculation method choices including custom angles, Shafi or Hanafi Asr, high-latitude adjustments, and per-prayer minute offsets.
-- Separate recordings for each azan, reminder, and dua, including a dedicated Fajr azan.
+- Guided setup with detected speakers, licensed recordings, and a dedicated Fajr azan.
+- Separate recordings for each azan, reminder, and dua.
 - Multiple speakers with volume overrides, volume restoration, and optional offline-speaker notifications.
 - Persistent azan and reminder switches, a travel mute, test buttons, playback actions, and restart recovery.
 - English and Arabic interface translations.
@@ -17,7 +18,7 @@ Azan plays the Islamic call to prayer on Amazon Echo and Home Assistant media pl
 ## Requirements
 
 - Home Assistant **2024.12.0** or later.
-- One or more `media_player` entities that can play a recording URL, or Echo entities provided by Alexa Media Player.
+- For audio playback, a `media_player` entity that can play a recording URL or an Echo entity from Alexa Media Player. Without a speaker, the wizard sets up Home Assistant notifications.
 - For Echo, FFmpeg and a public HTTPS URL for your converted clips. FFmpeg is preinstalled in the Home Assistant OS and Container images. [Home Assistant FFmpeg documentation](https://www.home-assistant.io/integrations/ffmpeg/)
 
 ## Install
@@ -44,23 +45,26 @@ If you already installed Azan through HACS, Home Assistant migrates it to Market
 1. Copy the repository’s `custom_components/azan` directory to `<config>/custom_components/azan`.
 2. Restart Home Assistant and add **Azan** in **Settings → Devices & services**.
 
-## Configuration
+## Click-through setup
 
-1. Add the integration. Confirm the location, IANA time zone such as `Africa/Cairo`, calculation method, Asr school, and high-latitude rule. Select **Custom angles** to enter Fajr and Isha angles.
-   <!-- screenshot: location and calculation settings -->
-2. Open **Configure → Settings** on the Azan entry. In **Recordings**, enter an HTTP(S) URL or a file under `/config/www`, for example `/config/www/azan/recordings/fajr.mp3` or `/local/azan/recordings/fajr.mp3`. A path relative to `www` also works. Set an azan source for each prayer you want played. Leave optional reminder or dua recordings blank to skip them.
-   <!-- screenshot: per-prayer audio settings -->
-3. In **Speakers**, select your media players. Azan suggests the Echo playback type for entities supplied by Alexa Media Player. Confirm the playback type and optionally override the volume per speaker. Set the offline wait, volume restoration, and an optional failure action such as `notify.mobile_app_phone`. For Echo, supply a public HTTPS base URL if Home Assistant cannot find one.
-   <!-- screenshot: speaker selection and Alexa configuration -->
-4. In **Prayer timing and volume**, set offsets, reminder lead times, and volume, including the default recitation volume (40%). Reminders default to 15 minutes before the prayer when a recording is configured. Set the lead to zero to turn off a reminder. The per-prayer switches can temporarily disable azans and their reminders. Turn on **Mute (travel or today)** to pause automatic playback. Test buttons and manual playback actions remain available while muted.
-   <!-- screenshot: timing settings and test buttons -->
-5. In **Ramadan**, optionally add the suhoor and iftar duas, set a suhoor wake-up reminder, or adjust the Hijri date.
+Add **Azan** from **Settings → Devices & services → Add integration**. The defaults work with a detected speaker that can reach Home Assistant. Each screen is ready to submit.
 
-If you create the `www` directory for the first time, restart Home Assistant so it serves the files under `/local/`. Keep recordings in a folder you intend the speakers to access. [Home Assistant static file hosting](https://www.home-assistant.io/integrations/http/#hosting-files)
+1. **Location.** Review today’s five prayer times. The wizard uses Home Assistant’s coordinates, time zone and country. It suggests a calculation method, Asr school and a high-latitude adjustment when needed. Turn on **Advanced** to edit these settings or enter custom Fajr and Isha angles.
+   <!-- screenshot: wizard location and today's prayer times -->
+2. **Speakers.** Approve the detected speakers. The list identifies Echo, Cast, Sonos, AirPlay, Music Assistant, ESPHome and generic players. Groups, TVs and unavailable players can be selected manually. With no speakers selected, Home Assistant sends a notification at prayer time.
+   <!-- screenshot: wizard speaker approval -->
+3. **Recordings.** Submit **Download now** to approve the recommended recordings and their licences. Fajr has its own azan. The wizard verifies each download and saves it to `/config/www/azan/packs`. Select **Choose recordings per prayer or change storage** to swap voices, mix licensed and personal recordings, or use the configured local media directory (typically `/media/azan`). You can also choose existing MP3, M4A, OGG or WAV files from Home Assistant media or `/config/www/azan`, or enter HTTP(S) URLs. Add your own dua recording if you want one to play after the azan. [Recording credits](CREDITS.md#licensed-voice-catalogue)
+   <!-- screenshot: wizard recording licence and download consent -->
+4. **Echo access.** If you selected an Echo, the wizard checks Home Assistant Cloud first, then your configured external HTTPS address. If neither works, you can provide a public HTTPS address, retry, or continue without Echo. Azan converts the selected recordings once it verifies access.
+   <!-- screenshot: wizard Echo reachability result -->
+5. **Reminders and volume.** By default, Azan plays a short chime or sends a notification 15 minutes before each prayer except Fajr. It plays a dua when a recording is selected, restores the previous speaker volume, and uses 50% for Fajr and 70% for other prayers.
+   <!-- screenshot: wizard reminders and volumes -->
+6. **Test and finish.** Play a six-second chime on the chosen speakers or skip directly to finish. The result shows which media players reported playback and which Echo devices accepted the request. Listen for the chime to verify Echo playback.
+   <!-- screenshot: wizard playback results -->
 
-### Where to get recordings
+Home Assistant serves the web-folder copies under `/local/azan/` without a login. Private media keeps originals in the configured media directory. Echo still needs public HTTPS access to the converted copies. Recording credits appear in the `voice_attributions` attribute of the **Next prayer** sensor.
 
-Use recordings you made or have the rights to use. Many sites forbid redistribution, and the right to listen to a recording does not necessarily include the right to serve it publicly. Azan ships no audio and only downloads the URLs you enter when preparing Echo copies.
+Open **Configure → Re-run setup wizard** to revisit setup, or **Download more voices** to change recordings. **Settings** still gives you per-prayer audio, timing, volume and per-speaker overrides, failure notifications, and Ramadan settings. Use the prayer switches to pause individual azans and their reminders, or **Mute (travel or today)** to pause automatic playback. Test buttons and manual playback actions remain available while muted.
 
 ## Ramadan
 
@@ -173,7 +177,9 @@ A completed azan stays completed even if its dua was pending. The mute switch al
 
 <div dir="rtl" lang="ar">
 
-تضيف هذه الإضافة الأذان إلى هوم أسيستنت. تحسب مواقيت الصلاة محليًا بحسب موقعك والمنطقة الزمنية، وتشغّل التسجيلات التي تختارها على مكبرات إيكو ومشغلات الوسائط المتوافقة. يمكنك تخصيص أذان الفجر، وتشغيل تذكير قبل الصلاة ودعاء بعدها، وضبط مستوى الصوت أو كتم التشغيل التلقائي مؤقتًا. أضف تسجيلات تملك حق استخدامها، ثم جرّب التشغيل من أزرار الاختبار.
+بعد إضافة «الأذان» من «الإعدادات ← الأجهزة والخدمات»، يعرض معالج الإعداد مواقيت اليوم وفق موقع هوم أسيستنت والمنطقة الزمنية والبلد. راجع المواقيت، ثم وافق على مكبرات الصوت المكتشفة، واختر تنزيل التسجيلات المرخّصة، ومنها أذان مستقل للفجر. يمكنك أيضًا اختيار ملفات موجودة على هوم أسيستنت أو إدخال روابط. إذا اخترت إيكو، يتحقّق المعالج من إمكانية وصوله إلى الصوت عبر HTTPS. بعدها يمكنك ضبط التذكيرات ومستويات الصوت، وتشغيل نغمة اختبار قصيرة، ثم إكمال الإعداد. إذا لم تختر مكبرات، تصلك إشعارات الصلاة داخل هوم أسيستنت.
+
+التذكير مفعّل افتراضيًا قبل الصلاة بـ١٥ دقيقة عدا الفجر. يمكنك إضافة تسجيل دعاء لتشغيله بعد الأذان. لتغيير الاختيارات لاحقًا، افتح «تهيئة» واختر «إعادة تشغيل معالج الإعداد» أو «تنزيل المزيد من التسجيلات».
 
 تعرض الإضافة التاريخ الهجري وتبيّن ما إذا كان اليوم من رمضان، مع إمكانية تعديل التاريخ ليتوافق مع رؤية الهلال في بلدك. في رمضان يمكنك تشغيل دعاء السحور قبل أذان الفجر ودعاء الإفطار قبل أذان المغرب، وضبط تذكير اختياري للاستيقاظ للسحور.
 

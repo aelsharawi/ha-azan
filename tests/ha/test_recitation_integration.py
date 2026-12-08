@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -221,7 +221,8 @@ async def test_stop_action_interrupts_manual_recitation(hass, freezer):
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_echo_prepares_recitations_without_delaying_prayer_playback(hass, monkeypatch):
+@patch("custom_components.azan.repairs.probe_echo_url", new_callable=AsyncMock, return_value=True)
+async def test_echo_prepares_recitations_without_delaying_prayer_playback(_probe, hass, monkeypatch):
     converting = asyncio.Event()
     finish = asyncio.Event()
     notified = []

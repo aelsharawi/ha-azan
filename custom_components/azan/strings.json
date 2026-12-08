@@ -3,7 +3,22 @@
   "config": {
     "step": {
       "user": {
-        "title": "Location",
+        "title": "Confirm your location",
+        "description": "**{date} · {time_zone} · {country}** ({latitude}, {longitude})\n\n{method} · Asr school: {school}\n\nFajr **{fajr}** · Dhuhr **{dhuhr}** · Asr **{asr}** · Maghrib **{maghrib}** · Isha **{isha}**.\n\nSubmit to accept, or turn on Advanced to edit the location or calculation.",
+        "data": {
+          "advanced": "Advanced"
+        }
+      },
+      "custom": {
+        "title": "Custom angles",
+        "description": "Set the degrees of solar depression used to calculate Fajr and Isha.",
+        "data": {
+          "fajr_angle": "Fajr angle (degrees)",
+          "isha_angle": "Isha angle (degrees)"
+        }
+      },
+      "location_advanced": {
+        "title": "Advanced location settings",
         "description": "Choose where and how to calculate your prayer times.",
         "data": {
           "name": "Name",
@@ -15,20 +30,141 @@
           "high_lat": "High-latitude rule"
         }
       },
-      "custom": {
-        "title": "Custom angles",
-        "description": "Set the degrees of solar depression used to calculate Fajr and Isha.",
+      "wizard_location": {
+        "title": "Confirm your location",
+        "description": "**{date} · {time_zone} · {country}** ({latitude}, {longitude})\n\n{method} · Asr school: {school}\n\nFajr **{fajr}** · Dhuhr **{dhuhr}** · Asr **{asr}** · Maghrib **{maghrib}** · Isha **{isha}**.\n\nSubmit to accept, or turn on Advanced to edit the location or calculation.",
         "data": {
-          "fajr_angle": "Fajr angle (degrees)",
-          "isha_angle": "Isha angle (degrees)"
+          "advanced": "Advanced"
+        }
+      },
+      "wizard_speakers": {
+        "title": "Choose speakers",
+        "description": "Approve the detected speakers or change the selection. Leave it empty for prayer notifications.",
+        "data": {
+          "speaker_entities": "Speakers"
+        }
+      },
+      "wizard_no_speakers": {
+        "title": "Continue with notifications",
+        "description": "No media players were found. Install Alexa Media Player via HACS for Echo, or connect a Cast device to your network for automatic discovery. For Bluetooth, expose the speaker through Music Assistant, ESPHome or Squeezelite. Submit to receive Home Assistant notifications."
+      },
+      "voices": {
+        "title": "Choose your recordings",
+        "description": "Download these recordings from the sources below under the listed licences into `/config/www/azan/packs`? Choose recordings per prayer to change the voices or use private media storage.\n\n{credits}",
+        "data": {
+          "voice_mode": "Recording source"
+        }
+      },
+      "voice_choices": {
+        "title": "Choose a recording for each prayer",
+        "description": "Choose a licensed recording, a file or a URL for each prayer. Files in the web folder can be served without signing in. Private media keeps originals in Home Assistant’s media directory.",
+        "data": {
+          "fajr": "Fajr",
+          "dhuhr": "Dhuhr",
+          "asr": "Asr",
+          "maghrib": "Maghrib",
+          "isha": "Isha",
+          "dua": "Dua after the azan",
+          "voice_storage": "Download storage"
+        }
+      },
+      "voice_sources": {
+        "title": "Add your recordings",
+        "description": "Choose from the files found or enter full HTTP or HTTPS URLs. If you provide a dua, it can play after each azan.",
+        "data": {
+          "fajr": "Fajr",
+          "dhuhr": "Dhuhr",
+          "asr": "Asr",
+          "maghrib": "Maghrib",
+          "isha": "Isha",
+          "dua": "Dua after the azan",
+          "back": "Return to source selection"
+        }
+      },
+      "voice_files_empty": {
+        "title": "No local recordings found",
+        "description": "Add an MP3, M4A, OGG or WAV recording to Home Assistant media or `/config/www/azan`. Submit to choose another source or scan again.",
+        "data": {
+          "back": "Return to source selection"
+        }
+      },
+      "voice_consent": {
+        "title": "Confirm the download",
+        "description": "Download the recordings below from the listed sources and under their respective licences into `{destination}`? If retrying, the recording that failed was **{failed_voice}**.\n\n{credits}",
+        "data": {
+          "voice_consent": "Download permission"
+        }
+      },
+      "echo_ready": {
+        "title": "Echo URL check passed",
+        "description": "Home Assistant could open the audio path over HTTPS without signing in. Use the speaker test to check playback.",
+        "data": {
+          "echo_action": "Echo setup"
+        }
+      },
+      "echo_reachability": {
+        "title": "Check Echo access",
+        "description": "Echo needs a public HTTPS address. Enable Home Assistant Cloud remote access or enter your public HTTPS base URL, then choose Retry. You can also continue without Echo.",
+        "data": {
+          "echo_action": "Echo setup",
+          "echo_url": "Public HTTPS base URL"
+        }
+      },
+      "wizard_echo_conversion_failed": {
+        "title": "Echo recordings could not be prepared",
+        "description": "Check that FFmpeg can run and that each selected recording is available and playable. Then retry or finish setup without Echo.",
+        "data": {
+          "echo_action": "Echo setup"
+        }
+      },
+      "wizard_extras": {
+        "title": "Reminders and volume",
+        "description": "The reminder plays a short chime or sends a Home Assistant notification. The dua plays when you select a dua recording.",
+        "data": {
+          "reminder": "Remind me 15 minutes before each prayer except Fajr",
+          "dua": "Play the selected dua after the azan",
+          "restore_volume": "Restore speaker volume after playback",
+          "fajr_volume": "Fajr volume (0 to 1)",
+          "other_volume": "Volume for the other prayers (0 to 1)"
+        }
+      },
+      "wizard_test": {
+        "title": "Play a short test?",
+        "description": "Play a six-second chime on your selected speakers, or skip straight to finish.",
+        "data": {
+          "test_action": "Playback test"
+        }
+      },
+      "wizard_test_results": {
+        "title": "Playback test results",
+        "description": "**Started or accepted:** {successful}\n\n**Could not start or confirm:** {failed}\n\nListen for the chime to confirm that an Echo actually played it.",
+        "data": {
+          "test_action": "Playback test"
         }
       }
     },
     "error": {
-      "invalid_time_zone": "Enter an IANA time zone, such as Africa/Cairo."
+      "invalid_time_zone": "Enter an IANA time zone, such as Africa/Cairo.",
+      "voice_download_failed": "The recording could not be downloaded. Check your connection and retry.",
+      "voice_too_large": "The recording exceeded the 15 MiB download limit.",
+      "voice_hash_mismatch": "The downloaded file did not match the verified recording. Retry or choose another voice.",
+      "voice_write_failed": "Home Assistant could not save the recording. Check storage space and permissions.",
+      "voice_missing": "Choose a file from the current list.",
+      "voice_required": "Choose at least one recording or return to pick another source.",
+      "echo_unreachable": "The public HTTPS check failed. Check your certificate and make sure /local/azan/ is reachable without a login, including from Home Assistant.",
+      "alexa_not_loaded": "The Alexa Media Player notification action is unavailable. Check that the integration is installed, loaded and signed in.",
+      "ffmpeg_missing": "Install FFmpeg where Home Assistant runs, then retry.",
+      "chime_write_failed": "Could not save the chime. Check storage and permissions, or turn off the reminder.",
+      "invalid_source": "Enter an HTTP(S) URL or a recording path under the www folder."
     },
     "abort": {
       "already_configured": "Azan is already configured for these coordinates."
+    },
+    "progress": {
+      "download_voices": "Downloading and verifying the recordings…",
+      "checking_echo": "Checking Echo access over HTTPS…",
+      "preparing_echo": "Preparing recordings for Echo…",
+      "testing_speakers": "Playing the test chime…"
     }
   },
   "options": {
@@ -37,7 +173,9 @@
         "title": "Azan configuration",
         "menu_options": {
           "settings": "Settings",
-          "recitations": "Quran and adhkar schedule"
+          "recitations": "Quran and adhkar schedule",
+          "rerun_wizard": "Re-run setup wizard",
+          "more_voices": "Download more voices"
         }
       },
       "recitations": {
@@ -168,6 +306,139 @@
           "hijri_adjustment": "Days to add to the Umm al-Qura date to match your local moon sighting.",
           "ramadan_suhoor_reminder_minutes": "Set to zero to turn off the wake-up reminder."
         }
+      },
+      "custom": {
+        "title": "Custom angles",
+        "description": "Set the degrees of solar depression used to calculate Fajr and Isha.",
+        "data": {
+          "fajr_angle": "Fajr angle (degrees)",
+          "isha_angle": "Isha angle (degrees)"
+        }
+      },
+      "location_advanced": {
+        "title": "Advanced location settings",
+        "description": "Choose where and how to calculate your prayer times.",
+        "data": {
+          "name": "Name",
+          "latitude": "Latitude",
+          "longitude": "Longitude",
+          "time_zone": "Time zone (IANA)",
+          "method": "Calculation method",
+          "school": "Asr school",
+          "high_lat": "High-latitude rule"
+        }
+      },
+      "wizard_location": {
+        "title": "Confirm your location",
+        "description": "**{date} · {time_zone} · {country}** ({latitude}, {longitude})\n\n{method} · Asr school: {school}\n\nFajr **{fajr}** · Dhuhr **{dhuhr}** · Asr **{asr}** · Maghrib **{maghrib}** · Isha **{isha}**.\n\nSubmit to accept, or turn on Advanced to edit the location or calculation.",
+        "data": {
+          "advanced": "Advanced"
+        }
+      },
+      "wizard_speakers": {
+        "title": "Choose speakers",
+        "description": "Approve the detected speakers or change the selection. Leave it empty for prayer notifications.",
+        "data": {
+          "speaker_entities": "Speakers"
+        }
+      },
+      "wizard_no_speakers": {
+        "title": "Continue with notifications",
+        "description": "No media players were found. Install Alexa Media Player via HACS for Echo, or connect a Cast device to your network for automatic discovery. For Bluetooth, expose the speaker through Music Assistant, ESPHome or Squeezelite. Submit to receive Home Assistant notifications."
+      },
+      "voices": {
+        "title": "Choose your recordings",
+        "description": "Download these recordings from the sources below under the listed licences into `/config/www/azan/packs`? Choose recordings per prayer to change the voices or use private media storage.\n\n{credits}",
+        "data": {
+          "voice_mode": "Recording source"
+        }
+      },
+      "voice_choices": {
+        "title": "Choose a recording for each prayer",
+        "description": "Choose a licensed recording, a file or a URL for each prayer. Files in the web folder can be served without signing in. Private media keeps originals in Home Assistant’s media directory.",
+        "data": {
+          "fajr": "Fajr",
+          "dhuhr": "Dhuhr",
+          "asr": "Asr",
+          "maghrib": "Maghrib",
+          "isha": "Isha",
+          "dua": "Dua after the azan",
+          "voice_storage": "Download storage"
+        }
+      },
+      "voice_sources": {
+        "title": "Add your recordings",
+        "description": "Choose from the files found or enter full HTTP or HTTPS URLs. If you provide a dua, it can play after each azan.",
+        "data": {
+          "fajr": "Fajr",
+          "dhuhr": "Dhuhr",
+          "asr": "Asr",
+          "maghrib": "Maghrib",
+          "isha": "Isha",
+          "dua": "Dua after the azan",
+          "back": "Return to source selection"
+        }
+      },
+      "voice_files_empty": {
+        "title": "No local recordings found",
+        "description": "Add an MP3, M4A, OGG or WAV recording to Home Assistant media or `/config/www/azan`. Submit to choose another source or scan again.",
+        "data": {
+          "back": "Return to source selection"
+        }
+      },
+      "voice_consent": {
+        "title": "Confirm the download",
+        "description": "Download the recordings below from the listed sources and under their respective licences into `{destination}`? If retrying, the recording that failed was **{failed_voice}**.\n\n{credits}",
+        "data": {
+          "voice_consent": "Download permission"
+        }
+      },
+      "echo_ready": {
+        "title": "Echo URL check passed",
+        "description": "Home Assistant could open the audio path over HTTPS without signing in. Use the speaker test to check playback.",
+        "data": {
+          "echo_action": "Echo setup"
+        }
+      },
+      "echo_reachability": {
+        "title": "Check Echo access",
+        "description": "Echo needs a public HTTPS address. Enable Home Assistant Cloud remote access or enter your public HTTPS base URL, then choose Retry. You can also continue without Echo.",
+        "data": {
+          "echo_action": "Echo setup",
+          "echo_url": "Public HTTPS base URL"
+        }
+      },
+      "wizard_echo_conversion_failed": {
+        "title": "Echo recordings could not be prepared",
+        "description": "Check that FFmpeg can run and that each selected recording is available and playable. Then retry or finish setup without Echo.",
+        "data": {
+          "echo_action": "Echo setup"
+        }
+      },
+      "wizard_extras": {
+        "title": "Reminders and volume",
+        "description": "The reminder plays a short chime or sends a Home Assistant notification. The dua plays when you select a dua recording.",
+        "data": {
+          "reminder": "Remind me 15 minutes before each prayer except Fajr",
+          "dua": "Play the selected dua after the azan",
+          "restore_volume": "Restore speaker volume after playback",
+          "fajr_volume": "Fajr volume (0 to 1)",
+          "other_volume": "Volume for the other prayers (0 to 1)"
+        }
+      },
+      "wizard_test": {
+        "title": "Play a short test?",
+        "description": "Play a six-second chime on your selected speakers, or skip straight to finish.",
+        "data": {
+          "test_action": "Playback test"
+        }
+      },
+      "wizard_test_results": {
+        "title": "Playback test results",
+        "description": "**Started or accepted:** {successful}\n\n**Could not start or confirm:** {failed}\n\nListen for the chime to confirm that an Echo actually played it.",
+        "data": {
+          "test_action": "Playback test"
+        }
       }
     },
     "error": {
@@ -176,7 +447,27 @@
       "invalid_notify_service": "Enter a notification action such as notify.mobile_app_phone.",
       "time_required": "Choose a local time.",
       "prayer_required": "Choose a prayer time.",
-      "name_required": "Enter a name."
+      "name_required": "Enter a name.",
+      "invalid_time_zone": "Enter an IANA time zone, such as Africa/Cairo.",
+      "voice_download_failed": "The recording could not be downloaded. Check your connection and retry.",
+      "voice_too_large": "The recording exceeded the 15 MiB download limit.",
+      "voice_hash_mismatch": "The downloaded file did not match the verified recording. Retry or choose another voice.",
+      "voice_write_failed": "Home Assistant could not save the recording. Check storage space and permissions.",
+      "voice_missing": "Choose a file from the current list.",
+      "voice_required": "Choose at least one recording or return to pick another source.",
+      "echo_unreachable": "The public HTTPS check failed. Check your certificate and make sure /local/azan/ is reachable without a login, including from Home Assistant.",
+      "alexa_not_loaded": "The Alexa Media Player notification action is unavailable. Check that the integration is installed, loaded and signed in.",
+      "ffmpeg_missing": "Install FFmpeg where Home Assistant runs, then retry.",
+      "chime_write_failed": "Could not save the chime. Check storage and permissions, or turn off the reminder."
+    },
+    "progress": {
+      "download_voices": "Downloading and verifying the recordings…",
+      "checking_echo": "Checking Echo access over HTTPS…",
+      "preparing_echo": "Preparing recordings for Echo…",
+      "testing_speakers": "Playing the test chime…"
+    },
+    "abort": {
+      "already_configured": "Azan is already configured for these coordinates."
     }
   },
   "entity": {
@@ -406,6 +697,63 @@
         "5": "Saturday",
         "6": "Sunday"
       }
+    },
+    "voice_mode": {
+      "options": {
+        "download": "Download now (recommended)",
+        "customize": "Choose recordings per prayer or change storage",
+        "files": "Use files already on this Home Assistant",
+        "urls": "Enter URLs",
+        "keep": "Keep current recordings",
+        "skip": "Continue with notifications only",
+        "off": "No recording",
+        "change": "Change the selection"
+      }
+    },
+    "voice_storage": {
+      "options": {
+        "www": "Web folder (/config/www/azan/packs)",
+        "media": "Private local media (/media/azan)"
+      }
+    },
+    "echo_action": {
+      "options": {
+        "continue": "Use Echo",
+        "retry": "Retry",
+        "skip": "Skip Echo for now"
+      }
+    },
+    "test_action": {
+      "options": {
+        "play": "Play test",
+        "skip": "Skip",
+        "finish": "Finish setup"
+      }
+    },
+    "speaker_type": {
+      "options": {
+        "alexa": "Echo (Alexa Media Player)",
+        "cast": "Google / Nest (Cast)",
+        "sonos": "Sonos",
+        "airplay": "AirPlay / HomePod",
+        "music_assistant": "Music Assistant",
+        "esphome": "ESPHome",
+        "generic": "Media player"
+      }
+    },
+    "school": {
+      "options": {
+        "shafi": "Shafi",
+        "hanafi": "Hanafi"
+      }
+    },
+    "high_lat": {
+      "options": {
+        "none": "None",
+        "middle of the night": "Middle of the night",
+        "one seventh": "One seventh",
+        "angle based": "Angle based"
+      }
     }
   },
   "exceptions": {
@@ -417,6 +765,37 @@
     },
     "recitation_name_ambiguous": {
       "message": "More than one recitation has this name. Use its ID."
+    }
+  },
+  "common": {
+    "fajr": "Fajr",
+    "dhuhr": "Dhuhr",
+    "asr": "Asr",
+    "maghrib": "Maghrib",
+    "isha": "Isha",
+    "notification_azan": "It is time for {prayer}.",
+    "notification_reminder": "{prayer} is in {minutes} minutes."
+  },
+  "issues": {
+    "ffmpeg_missing": {
+      "title": "Azan needs FFmpeg for Echo",
+      "description": "Install FFmpeg in Home Assistant’s runtime and reload Azan."
+    },
+    "echo_url_unreachable": {
+      "title": "Echo audio URL cannot be reached",
+      "description": "Re-run the Azan setup wizard and verify that your public HTTPS URL serves /local/azan/ without a login."
+    },
+    "alexa_not_loaded": {
+      "title": "Alexa Media Player is unavailable",
+      "description": "Install or reload Alexa Media Player. Sign in again if requested, then reload Azan."
+    },
+    "speaker_removed": {
+      "title": "An Azan speaker is missing",
+      "description": "Open Azan’s speaker options to replace or remove these entities: {speakers}."
+    },
+    "voice_file_missing": {
+      "title": "An Azan recording is missing",
+      "description": "Home Assistant could not find {count} local recording(s). Restore the missing files or choose replacements in Azan’s options."
     }
   }
 }

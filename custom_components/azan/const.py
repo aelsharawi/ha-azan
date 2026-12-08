@@ -29,7 +29,7 @@ class Speaker(TypedDict):
     """A configured media player and its playback settings."""
 
     entity_id: str
-    type: Literal["alexa", "generic"]
+    type: Literal["alexa", "cast", "sonos", "airplay", "music_assistant", "esphome", "generic"]
     volume_override: NotRequired[float]
 
 
