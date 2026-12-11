@@ -29,12 +29,13 @@ from .schedule import DEFAULT_REMINDER_MINUTES
 from .setup_support import (
     CHIME_SOURCE,
     SPEAKER_TYPES,
+    EchoProbe,
     calculation_defaults,
     detect_speakers,
+    diagnose_echo_url,
     echo_url_candidates,
     ensure_chime,
     is_public_https,
-    probe_echo_url,
     test_speakers,
 )
 from .voice_flow import VoiceFlow, select
@@ -66,12 +67,15 @@ class SetupWizard(VoiceFlow):
         self._echo_task: asyncio.Task[tuple[str, str]] | None = None
         self._echo_url = ""
         self._echo_error = "echo_unreachable"
+        self._echo_probe = EchoProbe()
         self._echo_override = ""
         self._echo_suggested_url = ""
         self._conversion_task: asyncio.Task[dict[tuple[str, float], list[Part]]] | None = None
         self._echo_parts: dict[tuple[str, float], list[Part]] = {}
         self._test_task: asyncio.Task[dict[str, bool]] | None = None
-        self._test_result: dict[str, bool] = {}
+        self._test_result: dict[str, str] = {}
+        self._test_volume: float | None = None
+        self._post_install_test = False
         self._test_prayer = "dhuhr"
 
     def _home_location(self) -> dict[str, Any]:
@@ -221,7 +225,7 @@ class SetupWizard(VoiceFlow):
         } for speaker in detected]
         defaults = [
             speaker.entity_id for speaker in detected
-            if (speaker.entity_id in existing if self._existing_entry else speaker.recommended)
+            if (speaker.entity_id in existing if "speakers" in self._options else speaker.recommended)
         ]
         return self.async_show_form(
             step_id="wizard_speakers",
@@ -262,6 +266,7 @@ class SetupWizard(VoiceFlow):
         except Exception:
             _LOGGER.exception("Unexpected error checking Echo URL reachability")
             self._echo_url, self._echo_error = "", "echo_unreachable"
+            self._echo_probe = EchoProbe()
         finally:
             self._echo_task = None
         return self.async_show_progress_done(
@@ -269,6 +274,7 @@ class SetupWizard(VoiceFlow):
         )
 
     async def _check_echo(self) -> tuple[str, str]:
+        self._echo_probe = EchoProbe()
         candidates = echo_url_candidates(
             self.hass, self._echo_override or self._options.get("external_base_url", ""),
         )
@@ -279,14 +285,17 @@ class SetupWizard(VoiceFlow):
             return "", "ffmpeg_missing"
         if self._echo_override:
             candidates = [url for url in candidates if url == self._echo_override.rstrip("/")]
-        elif self._echo_suggested_url and self._echo_suggested_url == self._options.get(
-            CONF_CONFIRMED_ECHO_URL,
-        ):
-            return self._echo_suggested_url, ""
+        if not candidates:
+            raw = self._echo_override or self._options.get("external_base_url") or self.hass.config.external_url
+            return "", "invalid_echo_url" if raw else "echo_no_external_url"
         for url in candidates:
-            if await probe_echo_url(self.hass, url):
+            probe = await diagnose_echo_url(self.hass, url)
+            if not self._echo_probe.url or url == candidates[0]:
+                self._echo_probe = probe
+            if not probe.error:
+                self._echo_probe = probe
                 return url, ""
-        return "", "echo_unreachable"
+        return "", self._echo_probe.error
 
     def _skip_echo(self) -> None:
         self._options["speakers"] = [speaker for speaker in self._options["speakers"]
@@ -304,7 +313,9 @@ class SetupWizard(VoiceFlow):
                     self._options.pop(CONF_CONFIRMED_ECHO_URL, None)
             return await self.async_step_wizard_extras()
         return self.async_show_form(
-            step_id="echo_ready", data_schema=vol.Schema({
+            step_id="echo_ready",
+            description_placeholders={"tested_url": self._echo_probe.url or self._echo_url},
+            data_schema=vol.Schema({
                 vol.Required("echo_action", default="continue"): select(
                     ["continue", "skip"], translation_key="echo_action", mode="list",
                 ),
@@ -322,20 +333,34 @@ class SetupWizard(VoiceFlow):
                 self._skip_echo()
                 return await self.async_step_wizard_extras()
             self._echo_override = user_input.get("echo_url", "").strip()
+            if action == "back":
+                return await self.async_step_wizard_speakers()
             if action == "retry":
                 return await self.async_step_echo_check()
-            if is_public_https(self._echo_override):
+            if (
+                self._echo_error not in {"alexa_not_loaded", "ffmpeg_missing", "echo_file_failed"}
+                and is_public_https(self._echo_override)
+            ):
                 url = self._echo_override.rstrip("/")
                 self._options["external_base_url"] = url
-                self._options[CONF_CONFIRMED_ECHO_URL] = url
+                if self._options.get(CONF_CONFIRMED_ECHO_URL) != url:
+                    self._options.pop(CONF_CONFIRMED_ECHO_URL, None)
                 return await self.async_step_wizard_extras()
-            errors["echo_url"] = "invalid_echo_url"
+            if not is_public_https(self._echo_override):
+                errors["echo_url"] = "invalid_echo_url"
         return self.async_show_form(
             step_id="echo_reachability",
             errors=errors,
+            description_placeholders={
+                "tested_url": self._echo_probe.url or "—",
+                "local_status": (await self._selector_options(
+                    "echo_local_status", (self._echo_probe.local_status,),
+                ))[self._echo_probe.local_status]["label"],
+                "network_settings": "/config/network",
+            },
             data_schema=vol.Schema({
                 vol.Required("echo_action", default="skip"): select(
-                    ["retry", "use_anyway", "skip"], translation_key="echo_action", mode="list",
+                    ["retry", "use_anyway", "skip", "back"], translation_key="echo_action", mode="list",
                 ),
                 vol.Optional("echo_url", default=self._echo_override or self._echo_suggested_url):
                     TextSelector(),
@@ -366,6 +391,7 @@ class SetupWizard(VoiceFlow):
                 vol.Required("fajr_volume", default=DEFAULT_VOLUME): number(0.05, 1, 0.01),
                 vol.Required("other_volume", default=0.7): number(0.05, 1, 0.01),
             }
+        schema[vol.Optional("edit_speakers", default=False)] = BooleanSelector()
         errors = {}
         if user_input is not None:
             timing = {}
@@ -399,13 +425,13 @@ class SetupWizard(VoiceFlow):
                         self._options.pop(source_key(prayer, "dua"), None)
                 if not rerun or user_input["restore_volume"] != restore_volume:
                     self._options["restore_volume"] = user_input["restore_volume"]
+                if user_input.get("edit_speakers"):
+                    return await self.async_step_wizard_speakers()
                 if self._speakers_undetected:
-                    return self._finish_wizard()
+                    return await self.async_step_wizard_test()
                 if any(speaker["type"] == "alexa" for speaker in self._options["speakers"]):
                     return await self.async_step_wizard_prepare_echo()
-                if self._options["speakers"]:
-                    return await self.async_step_wizard_test()
-                return self._finish_wizard()
+                return await self.async_step_wizard_test()
         return self.async_show_form(
             step_id="wizard_extras",
             data_schema=self.add_suggested_values_to_schema(vol.Schema(schema), user_input),
@@ -453,21 +479,49 @@ class SetupWizard(VoiceFlow):
             }),
         )
 
+    def _finish_test(self) -> FlowResult:
+        if self._post_install_test:
+            return self.async_abort(reason="speaker_test_finished")
+        return self._finish_wizard()
+
+    def _test_fields(self) -> dict:
+        return {
+            vol.Required("test_prayer", default=self._test_prayer): select(
+                list(PRAYERS), translation_key="recitation_prayer",
+            ),
+            vol.Optional("test_volume"): number(0.05, 1, 0.01),
+        }
+
+    async def _run_test(self, user_input: dict[str, Any]) -> FlowResult:
+        self._test_prayer = user_input["test_prayer"]
+        self._test_volume = user_input.get("test_volume")
+        return await self.async_step_wizard_testing()
+
     async def async_step_wizard_test(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Offer playback of a six-second chime on the selected speakers."""
+        """Review the setup and optionally play a six-second chime."""
         if user_input is not None:
-            if user_input["test_action"] == "play":
-                self._test_prayer = user_input["test_prayer"]
-                return await self.async_step_wizard_testing()
-            return self._finish_wizard()
+            if user_input["test_action"] == "play" and self._options["speakers"]:
+                return await self._run_test(user_input)
+            if user_input["test_action"] == "back" and not self._post_install_test:
+                return await self.async_step_wizard_extras()
+            return self._finish_test()
+        actions = ["play"] if self._options["speakers"] else []
+        actions.append("skip")
+        if not self._post_install_test:
+            actions.append("back")
+        names = {speaker.entity_id: speaker.name for speaker in detect_speakers(self.hass)}
+        placeholders = {
+            "location": self._location.get("name", DEFAULT_NAME),
+            "downloaded_voices": ", ".join(self._downloaded_names) or "—",
+            "speakers": ", ".join(names.get(s["entity_id"], s["entity_id"])
+                                  for s in self._options["speakers"]) or "—",
+        }
         return self.async_show_form(
-            step_id="wizard_test", data_schema=vol.Schema({
+            step_id="wizard_test", description_placeholders=placeholders, data_schema=vol.Schema({
                 vol.Required("test_action", default="skip"): select(
-                    ["play", "skip"], translation_key="test_action", mode="list",
+                    actions, translation_key="test_action", mode="list",
                 ),
-                vol.Required("test_prayer", default=self._test_prayer): select(
-                    list(PRAYERS), translation_key="recitation_prayer",
-                ),
+                **(self._test_fields() if self._options["speakers"] else {}),
             }),
         )
 
@@ -475,9 +529,12 @@ class SetupWizard(VoiceFlow):
         """Run the preview and let the user review the per-speaker outcome."""
         starting = self._test_task is None
         if self._test_task is None:
+            volume = self._test_volume
+            if volume is None:
+                volume = self._options.get(f"{self._test_prayer}_volume", DEFAULT_VOLUME)
             self._test_task = self.hass.async_create_task(test_speakers(
                 self.hass, self._options["speakers"], self._options.get("external_base_url", ""),
-                self._options.get(f"{self._test_prayer}_volume", DEFAULT_VOLUME),
+                volume, override_volume=self._test_volume is not None,
             ))
         if starting or not self._test_task.done():
             return self.async_show_progress(
@@ -485,8 +542,10 @@ class SetupWizard(VoiceFlow):
             )
         try:
             self._test_result = self._test_task.result()
-        except OSError:
-            self._test_result = dict.fromkeys((s["entity_id"] for s in self._options["speakers"]), False)
+        except (OSError, RuntimeError):
+            self._test_result = dict.fromkeys(
+                (s["entity_id"] for s in self._options["speakers"]), "audio_unreachable",
+            )
         finally:
             self._test_task = None
         return self.async_show_progress_done(next_step_id="wizard_test_results")
@@ -494,25 +553,39 @@ class SetupWizard(VoiceFlow):
     async def async_step_wizard_test_results(
         self, user_input: dict[str, Any] | None = None,
     ) -> FlowResult:
-        """Report the test outcome and finish or play the test again."""
+        """Report delivered requests and let the user confirm an Echo was audible."""
+        echo_sent = any(
+            speaker["type"] == "alexa" and self._test_result.get(speaker["entity_id"]) == "sent"
+            for speaker in self._options["speakers"]
+        )
         if user_input is not None:
+            if echo_sent and user_input.get("heard_echo") and (url := self._options.get("external_base_url")):
+                self._options[CONF_CONFIRMED_ECHO_URL] = url
+                if self._post_install_test:
+                    self.hass.config_entries.async_update_entry(self.config_entry, options=self._options)
             if user_input["test_action"] == "play":
-                self._test_prayer = user_input["test_prayer"]
-                return await self.async_step_wizard_testing()
-            return self._finish_wizard()
+                return await self._run_test(user_input)
+            return self._finish_test()
         names = {speaker.entity_id: speaker.name for speaker in detect_speakers(self.hass)}
+        placeholders = {
+            status: ", ".join(names.get(key, key) for key, result in self._test_result.items()
+                              if result == status) or "—"
+            for status in ("played", "sent", "speaker_unreachable", "audio_unreachable")
+        }
+        schema = {
+            vol.Required("test_action", default="finish"): select(
+                ["finish", "play"], translation_key="test_action", mode="list",
+            ),
+            **self._test_fields(),
+        }
+        if echo_sent:
+            schema[vol.Optional("heard_echo", default=False)] = BooleanSelector()
         return self.async_show_form(
-            step_id="wizard_test_results", data_schema=vol.Schema({
-                vol.Required("test_action", default="finish"): select(
-                    ["finish", "play"], translation_key="test_action", mode="list",
-                ),
-                vol.Required("test_prayer", default=self._test_prayer): select(
-                    list(PRAYERS), translation_key="recitation_prayer",
-                ),
-            }), description_placeholders={
-                "successful": ", ".join(names.get(key, key) for key, ok in self._test_result.items() if ok) or "—",
-                "failed": ", ".join(names.get(key, key) for key, ok in self._test_result.items() if not ok) or "—",
-            },
+            step_id="wizard_test_results",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(schema), {"test_volume": self._test_volume} if self._test_volume else None,
+            ),
+            description_placeholders=placeholders,
         )
 
     def _finish_wizard(self) -> FlowResult:

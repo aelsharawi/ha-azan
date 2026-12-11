@@ -36,6 +36,7 @@ class PrayerSwitch(SwitchEntity, RestoreEntity):
 
     def __init__(self, coordinator: AzanCoordinator, kind: str, prayer: str | None = None) -> None:
         self.coordinator = coordinator
+        self._attr_device_info = coordinator.device_info
         self.kind = kind
         self.prayer = prayer
         self._attr_translation_key = f"{prayer}_{kind}" if prayer else kind

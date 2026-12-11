@@ -35,6 +35,7 @@ class PrayerSensor(SensorEntity):
 
     def __init__(self, coordinator: AzanCoordinator, key: str) -> None:
         self.coordinator = coordinator
+        self._attr_device_info = coordinator.device_info
         self.key = key
         self._attr_translation_key = key
         self._attr_has_entity_name = True
@@ -80,6 +81,7 @@ class HijriDateSensor(SensorEntity):
 
     def __init__(self, coordinator: AzanCoordinator) -> None:
         self.coordinator = coordinator
+        self._attr_device_info = coordinator.device_info
         self._attr_unique_id = f"{coordinator.entry.entry_id}_hijri_date"
 
     @property

@@ -3,7 +3,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Confirm your location",
+        "title": "Step 1 of 5 · Location",
         "description": "**{date} · {time_zone} · {country}** ({latitude}, {longitude})\n\n{method} · Asr school: {school}\n\nFajr **{fajr}** · Dhuhr **{dhuhr}** · Asr **{asr}** · Maghrib **{maghrib}** · Isha **{isha}**.\n\nSubmit to accept, or turn on Advanced to edit the location or calculation.\n\n[Watch the one-minute setup video]({video_url})",
         "data": {
           "advanced": "Advanced"
@@ -31,25 +31,25 @@
         }
       },
       "wizard_location": {
-        "title": "Confirm your location",
+        "title": "Step 1 of 5 · Location",
         "description": "**{date} · {time_zone} · {country}** ({latitude}, {longitude})\n\n{method} · Asr school: {school}\n\nFajr **{fajr}** · Dhuhr **{dhuhr}** · Asr **{asr}** · Maghrib **{maghrib}** · Isha **{isha}**.\n\nSubmit to accept, or turn on Advanced to edit the location or calculation.",
         "data": {
           "advanced": "Advanced"
         }
       },
       "wizard_speakers": {
-        "title": "Choose speakers",
+        "title": "Step 2 of 5 · Speakers",
         "description": "Approve the detected speakers or change the selection. Leave it empty for prayer notifications.",
         "data": {
           "speaker_entities": "Speakers"
         }
       },
       "wizard_no_speakers": {
-        "title": "Continue with notifications",
+        "title": "Step 2 of 5 · Speakers",
         "description": "No media players were found. Install Alexa Media Player via HACS for Echo, or connect a Cast device to your network for automatic discovery. For Bluetooth, expose the speaker through Music Assistant, ESPHome or Squeezelite. Submit to receive Home Assistant notifications."
       },
       "voices": {
-        "title": "Choose your recordings",
+        "title": "Step 3 of 5 · Recordings",
         "description": "Download these recordings from the sources below under the listed licences into `/config/www/azan/packs`? Choose recordings per prayer to change the voices or use private media storage.\n\n{credits}",
         "data": {
           "voice_mode": "Recording source"
@@ -90,21 +90,21 @@
       },
       "voice_consent": {
         "title": "Confirm the download",
-        "description": "Download the recordings below from the listed sources and under their respective licences into `{destination}`? If retrying, the recording that failed was **{failed_voice}**.\n\n{credits}",
+        "description": "Download the recordings below from the listed sources and under their respective licences into `{destination}`? If retrying, the recording that failed was **{failed_voice}**.\n\n{credits}\n\n**Verified downloads so far:** {downloaded_voices}.",
         "data": {
           "voice_consent": "Download permission"
         }
       },
       "echo_ready": {
         "title": "Use this Echo URL?",
-        "description": "Echo will use the selected HTTPS address. Use the speaker test to check playback.",
+        "description": "Home Assistant retrieved the test file over HTTPS. Tested address: {tested_url}. A speaker test follows before setup is saved.",
         "data": {
           "echo_action": "Echo setup"
         }
       },
       "echo_reachability": {
         "title": "Check Echo access",
-        "description": "Echo needs a public HTTPS address. You can enter your public base URL and retry, use the URL anyway if it works from outside your home network, or continue without Echo.",
+        "description": "**Tested address:** {tested_url}\n\n**Local check:** {local_status}\n\nThe request came from Home Assistant. If your router blocks your public address from inside the network, keep the HTTPS address for the speaker test. You can also retry or use local speakers only. [Open Network settings]({network_settings}).",
         "data": {
           "echo_action": "Echo setup",
           "echo_url": "Public HTTPS base URL"
@@ -118,30 +118,34 @@
         }
       },
       "wizard_extras": {
-        "title": "Reminders and volume",
+        "title": "Step 4 of 5 · Playback settings",
         "description": "The reminder plays a short chime or sends a Home Assistant notification. The dua plays when you select a dua recording.",
         "data": {
           "reminder": "Remind me 15 minutes before each prayer except Fajr",
           "dua": "Play the selected dua after the azan",
           "restore_volume": "Restore speaker volume after playback",
           "fajr_volume": "Fajr volume (0 to 1)",
-          "other_volume": "Volume for the other prayers (0 to 1)"
+          "other_volume": "Volume for the other prayers (0 to 1)",
+          "edit_speakers": "Save these choices and go back to speakers"
         }
       },
       "wizard_test": {
-        "title": "Play a short test?",
-        "description": "Play a six-second chime on your selected speakers, or skip straight to finish.",
+        "title": "Step 5 of 5 · Review and test",
+        "description": "**Location:** {location}\n\n**Speakers:** {speakers}\n\n**Verified downloads:** {downloaded_voices}\n\nChoose Play to send a six-second chime. Leave test volume blank to use the saved setting. After setup, open Azan → Configure → Device and dashboard card or Play a speaker test.",
         "data": {
           "test_action": "Playback test",
-          "test_prayer": "Prayer volume to test"
+          "test_prayer": "Prayer volume to test",
+          "test_volume": "Test volume (0.05–1)"
         }
       },
       "wizard_test_results": {
         "title": "Playback test results",
-        "description": "**Started or accepted:** {successful}\n\n**Could not start or confirm:** {failed}\n\nListen for the chime to confirm that an Echo actually played it.",
+        "description": "**Playback detected:** {played}\n\n**Sent to Echo:** {sent}\n\n**Speaker unreachable or did not start:** {speaker_unreachable}\n\n**Audio URL or file unavailable:** {audio_unreachable}\n\nEcho does not report whether the chime was audible. Confirm only if you heard it.",
         "data": {
           "test_action": "Playback test",
-          "test_prayer": "Prayer volume to test"
+          "test_prayer": "Prayer volume to test",
+          "test_volume": "Test volume (0.05–1)",
+          "heard_echo": "I heard the chime on Echo"
         }
       }
     },
@@ -153,13 +157,22 @@
       "voice_write_failed": "Home Assistant could not save the recording. Check storage space and permissions.",
       "voice_missing": "Choose a file from the current list.",
       "voice_required": "Choose at least one recording or return to pick another source.",
-      "echo_unreachable": "Home Assistant could not reach the audio path over HTTPS. Check that /local/azan/ is accessible without signing in from outside your home network.",
+      "echo_unreachable": "Home Assistant could not reach the audio address from this network.",
       "alexa_not_loaded": "The Alexa Media Player notification action is unavailable. Check that the integration is installed, loaded and signed in.",
       "ffmpeg_missing": "Install FFmpeg where Home Assistant runs, then retry.",
       "chime_write_failed": "Could not save the chime. Check storage and permissions, or turn off the reminder.",
       "invalid_source": "Enter an HTTP(S) URL or a recording path under the www folder.",
       "invalid_echo_url": "Enter a public HTTPS base URL without credentials, a query, or a fragment.",
-      "location_in_use": "Azan is already configured for these coordinates. Enter a different latitude or longitude."
+      "location_in_use": "Azan is already configured for these coordinates. Enter a different latitude or longitude.",
+      "echo_no_external_url": "No public HTTPS address is configured for Echo.",
+      "echo_auth": "The audio URL redirects or requires sign-in (401/403). Echo needs unauthenticated access to the audio.",
+      "echo_not_found": "The audio URL returned 404. Check that the proxy forwards /local/azan/ and that Home Assistant serves it. If you just created www and the local route also fails, restart Home Assistant and rerun the wizard.",
+      "echo_http": "The HTTPS server returned an unexpected response status for the audio path.",
+      "echo_wrong_content": "The public URL returned a different file. Check for a proxy or sign-in page.",
+      "echo_tls": "Home Assistant could not validate the TLS certificate for the audio URL.",
+      "echo_dns": "Home Assistant could not resolve the audio hostname.",
+      "echo_timeout": "The HTTPS audio request timed out. Your router may block access to your public address from inside the network.",
+      "echo_file_failed": "Home Assistant could not create or serve the local test file. Check the configuration folder permissions."
     },
     "abort": {
       "already_configured": "Azan is already configured for these coordinates."
@@ -179,7 +192,9 @@
           "settings": "Settings",
           "recitations": "Quran and adhkar schedule",
           "rerun_wizard": "Re-run setup wizard",
-          "more_voices": "Download more voices"
+          "more_voices": "Download more voices",
+          "speaker_test": "Play a speaker test",
+          "dashboard": "Device and dashboard card"
         }
       },
       "recitations": {
@@ -333,25 +348,25 @@
         }
       },
       "wizard_location": {
-        "title": "Confirm your location",
+        "title": "Step 1 of 5 · Location",
         "description": "**{date} · {time_zone} · {country}** ({latitude}, {longitude})\n\n{method} · Asr school: {school}\n\nFajr **{fajr}** · Dhuhr **{dhuhr}** · Asr **{asr}** · Maghrib **{maghrib}** · Isha **{isha}**.\n\nSubmit to accept, or turn on Advanced to edit the location or calculation.",
         "data": {
           "advanced": "Advanced"
         }
       },
       "wizard_speakers": {
-        "title": "Choose speakers",
+        "title": "Step 2 of 5 · Speakers",
         "description": "Approve the detected speakers or change the selection. Leave it empty for prayer notifications.",
         "data": {
           "speaker_entities": "Speakers"
         }
       },
       "wizard_no_speakers": {
-        "title": "Continue with notifications",
+        "title": "Step 2 of 5 · Speakers",
         "description": "No media players were found. Install Alexa Media Player via HACS for Echo, or connect a Cast device to your network for automatic discovery. For Bluetooth, expose the speaker through Music Assistant, ESPHome or Squeezelite. Submit to receive Home Assistant notifications."
       },
       "voices": {
-        "title": "Choose your recordings",
+        "title": "Step 3 of 5 · Recordings",
         "description": "Download these recordings from the sources below under the listed licences into `/config/www/azan/packs`? Choose recordings per prayer to change the voices or use private media storage.\n\n{credits}",
         "data": {
           "voice_mode": "Recording source"
@@ -392,21 +407,21 @@
       },
       "voice_consent": {
         "title": "Confirm the download",
-        "description": "Download the recordings below from the listed sources and under their respective licences into `{destination}`? If retrying, the recording that failed was **{failed_voice}**.\n\n{credits}",
+        "description": "Download the recordings below from the listed sources and under their respective licences into `{destination}`? If retrying, the recording that failed was **{failed_voice}**.\n\n{credits}\n\n**Verified downloads so far:** {downloaded_voices}.",
         "data": {
           "voice_consent": "Download permission"
         }
       },
       "echo_ready": {
         "title": "Use this Echo URL?",
-        "description": "Echo will use the selected HTTPS address. Use the speaker test to check playback.",
+        "description": "Home Assistant retrieved the test file over HTTPS. Tested address: {tested_url}. A speaker test follows before setup is saved.",
         "data": {
           "echo_action": "Echo setup"
         }
       },
       "echo_reachability": {
         "title": "Check Echo access",
-        "description": "Echo needs a public HTTPS address. You can enter your public base URL and retry, use the URL anyway if it works from outside your home network, or continue without Echo.",
+        "description": "**Tested address:** {tested_url}\n\n**Local check:** {local_status}\n\nThe request came from Home Assistant. If your router blocks your public address from inside the network, keep the HTTPS address for the speaker test. You can also retry or use local speakers only. [Open Network settings]({network_settings}).",
         "data": {
           "echo_action": "Echo setup",
           "echo_url": "Public HTTPS base URL"
@@ -420,7 +435,7 @@
         }
       },
       "wizard_extras": {
-        "title": "Reminders and volume",
+        "title": "Step 4 of 5 · Playback settings",
         "description": "The reminder plays a short chime or sends a Home Assistant notification. The dua plays when you select a dua recording.",
         "data": {
           "dua": "Play the selected dua after the azan",
@@ -434,24 +449,32 @@
           "maghrib_reminder_minutes": "Maghrib reminder lead time (minutes)",
           "maghrib_volume": "Maghrib volume",
           "isha_reminder_minutes": "Isha reminder lead time (minutes)",
-          "isha_volume": "Isha volume"
+          "isha_volume": "Isha volume",
+          "edit_speakers": "Save these choices and go back to speakers"
         }
       },
       "wizard_test": {
-        "title": "Play a short test?",
-        "description": "Play a six-second chime on your selected speakers, or skip straight to finish.",
+        "title": "Review and test",
+        "description": "**Location:** {location}\n\n**Speakers:** {speakers}\n\n**Verified downloads:** {downloaded_voices}\n\nChoose Play to send a six-second chime. Leave test volume blank to use the saved setting. After setup, open Azan → Configure → Device and dashboard card or Play a speaker test.",
         "data": {
           "test_action": "Playback test",
-          "test_prayer": "Prayer volume to test"
+          "test_prayer": "Prayer volume to test",
+          "test_volume": "Test volume (0.05–1)"
         }
       },
       "wizard_test_results": {
         "title": "Playback test results",
-        "description": "**Started or accepted:** {successful}\n\n**Could not start or confirm:** {failed}\n\nListen for the chime to confirm that an Echo actually played it.",
+        "description": "**Playback detected:** {played}\n\n**Sent to Echo:** {sent}\n\n**Speaker unreachable or did not start:** {speaker_unreachable}\n\n**Audio URL or file unavailable:** {audio_unreachable}\n\nEcho does not report whether the chime was audible. Confirm only if you heard it.",
         "data": {
           "test_action": "Playback test",
-          "test_prayer": "Prayer volume to test"
+          "test_prayer": "Prayer volume to test",
+          "test_volume": "Test volume (0.05–1)",
+          "heard_echo": "I heard the chime on Echo"
         }
+      },
+      "dashboard": {
+        "title": "Device and dashboard card",
+        "description": "[Open the Azan device and its entities]({device_url}). To use this card, edit a dashboard, add a **Manual** card and paste the YAML below.\n\n```yaml\n{card_yaml}\n```"
       }
     },
     "error": {
@@ -468,12 +491,21 @@
       "voice_write_failed": "Home Assistant could not save the recording. Check storage space and permissions.",
       "voice_missing": "Choose a file from the current list.",
       "voice_required": "Choose at least one recording or return to pick another source.",
-      "echo_unreachable": "Home Assistant could not reach the audio path over HTTPS. Check that /local/azan/ is accessible without signing in from outside your home network.",
+      "echo_unreachable": "Home Assistant could not reach the audio address from this network.",
       "alexa_not_loaded": "The Alexa Media Player notification action is unavailable. Check that the integration is installed, loaded and signed in.",
       "ffmpeg_missing": "Install FFmpeg where Home Assistant runs, then retry.",
       "chime_write_failed": "Could not save the chime. Check storage and permissions, or turn off the reminder.",
       "invalid_echo_url": "Enter a public HTTPS base URL without credentials, a query, or a fragment.",
-      "location_in_use": "Azan is already configured for these coordinates. Enter a different latitude or longitude."
+      "location_in_use": "Azan is already configured for these coordinates. Enter a different latitude or longitude.",
+      "echo_no_external_url": "No public HTTPS address is configured for Echo.",
+      "echo_auth": "The audio URL redirects or requires sign-in (401/403). Echo needs unauthenticated access to the audio.",
+      "echo_not_found": "The audio URL returned 404. Check that the proxy forwards /local/azan/ and that Home Assistant serves it. If you just created www and the local route also fails, restart Home Assistant and rerun the wizard.",
+      "echo_http": "The HTTPS server returned an unexpected response status for the audio path.",
+      "echo_wrong_content": "The public URL returned a different file. Check for a proxy or sign-in page.",
+      "echo_tls": "Home Assistant could not validate the TLS certificate for the audio URL.",
+      "echo_dns": "Home Assistant could not resolve the audio hostname.",
+      "echo_timeout": "The HTTPS audio request timed out. Your router may block access to your public address from inside the network.",
+      "echo_file_failed": "Home Assistant could not create or serve the local test file. Check the configuration folder permissions."
     },
     "progress": {
       "download_voices": "Downloading and verifying the recordings…",
@@ -482,7 +514,9 @@
       "testing_speakers": "Playing the test chime…"
     },
     "abort": {
-      "already_configured": "Azan is already configured for these coordinates."
+      "already_configured": "Azan is already configured for these coordinates.",
+      "speaker_test_finished": "Speaker test finished.",
+      "dashboard_not_ready": "The Azan device is still loading. Open this menu again after the integration finishes setting up."
     }
   },
   "entity": {
@@ -622,6 +656,9 @@
       },
       "play_recitation": {
         "name": "Play {name}"
+      },
+      "speaker_test": {
+        "name": "Test speakers"
       }
     }
   },
@@ -736,14 +773,16 @@
         "continue": "Use Echo",
         "retry": "Retry",
         "skip": "Skip Echo for now",
-        "use_anyway": "Use this URL anyway"
+        "use_anyway": "Keep this address and test on the speaker",
+        "back": "Go back and edit"
       }
     },
     "test_action": {
       "options": {
         "play": "Play test",
         "skip": "Skip",
-        "finish": "Finish setup"
+        "finish": "Finish setup",
+        "back": "Go back and edit"
       }
     },
     "speaker_type": {
@@ -770,6 +809,15 @@
         "one_seventh": "One seventh",
         "angle_based": "Angle based"
       }
+    },
+    "echo_local_status": {
+      "options": {
+        "not_checked": "Nothing checked yet",
+        "file_failed": "Could not stage the test file",
+        "file_ready": "File saved. No internal URL configured to check HTTP serving.",
+        "route_ready": "The internal URL returned the test file.",
+        "route_failed": "The file was saved, but the internal URL did not return it."
+      }
     }
   },
   "exceptions": {
@@ -781,6 +829,9 @@
     },
     "recitation_name_ambiguous": {
       "message": "More than one recitation has this name. Use its ID."
+    },
+    "speaker_test_failed": {
+      "message": "The test could not reach one or more speakers or their audio. Use Configure → Play a speaker test for details."
     }
   },
   "common": {

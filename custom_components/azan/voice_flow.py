@@ -53,6 +53,7 @@ class VoiceFlow:
         self._download_task: asyncio.Task[dict[str, str]] | None = None
         self._voice_library = False
         self._voice_error: VoiceDownloadError | None = None
+        self._downloaded_names: list[str] = []
 
     def _recommended(self) -> dict[str, str]:
         assert self._catalog is not None
@@ -256,6 +257,7 @@ class VoiceFlow:
                 "destination": "/config/www/azan/packs" if prefix.startswith("/local") else str(folder),
                 "credits": self._credits(self._selected),
                 "failed_voice": self._voice_error.voice if self._voice_error else "—",
+                "downloaded_voices": ", ".join(self._downloaded_names) or "—",
             },
             errors=errors,
         )
@@ -292,11 +294,13 @@ class VoiceFlow:
                     "voice_write_failed", self._catalog[next(key for key in self._selected.values() if key)],
                 ) from err
         downloaded = {}
-        for voice_id in dict.fromkeys(self._selected.values()):
-            if voice_id not in self._catalog:
-                continue
-            path = await download_voice(self.hass, self._catalog[voice_id], folder)
-            downloaded[voice_id] = prefix + quote(path.name)
+        self._downloaded_names = []
+        voices = [self._catalog[key] for key in dict.fromkeys(self._selected.values()) if key in self._catalog]
+        for index, voice in enumerate(voices, start=1):
+            path = await download_voice(self.hass, voice, folder)
+            downloaded[voice.id] = prefix + quote(path.name)
+            self._downloaded_names.append(voice.name)
+            self.async_update_progress(index / len(voices))
         return downloaded
 
     def _save_voices(self, downloaded: dict[str, str]) -> None:

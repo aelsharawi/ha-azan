@@ -62,7 +62,7 @@ async def test_entry_entities_and_play(_probe, hass):
     }
 
     entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
-    for domain, count in {"sensor": 9, "binary_sensor": 1, "switch": 11, "button": 6}.items():
+    for domain, count in {"sensor": 9, "binary_sensor": 1, "switch": 11, "button": 7}.items():
         assert sum(entity.domain == domain for entity in entities) == count
     next_sensor = next(entity for entity in entities if entity.unique_id.endswith("_next_prayer"))
     assert hass.states.get(next_sensor.entity_id).attributes["next_prayer"] in {

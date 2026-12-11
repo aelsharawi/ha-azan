@@ -26,6 +26,7 @@ class RamadanSensor(BinarySensorEntity):
 
     def __init__(self, coordinator: AzanCoordinator) -> None:
         self.coordinator = coordinator
+        self._attr_device_info = coordinator.device_info
         self._attr_unique_id = f"{coordinator.entry.entry_id}_ramadan"
 
     @property

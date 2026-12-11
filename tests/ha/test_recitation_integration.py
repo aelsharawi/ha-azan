@@ -99,7 +99,7 @@ async def test_recitation_entities_schedule_and_removal(hass, freezer):
     sensor = ids["sensor", "next_recitation"]
     assert hass.states.get(switch).state == "on"
     assert hass.states.get(switch).attributes["icon"] == "mdi:book-open-variant"
-    assert hass.states.get(button).attributes["friendly_name"] == "Play Surat Al-Kahf"
+    assert hass.states.get(button).attributes["friendly_name"] == f"{entry.title} Play Surat Al-Kahf"
     assert datetime.fromisoformat(hass.states.get(sensor).state) == FRIDAY
     assert hass.states.get(sensor).attributes["name"] == "Surat Al-Kahf"
     assert hass.states.get(sensor).attributes["recitation_id"] == "kahf"
