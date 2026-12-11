@@ -6,17 +6,19 @@ import asyncio
 import hashlib
 from dataclasses import asdict, replace
 from pathlib import Path
+from socket import gaierror
 from unittest.mock import AsyncMock, patch
 from uuid import UUID
 
 import pytest
-from aiohttp import ClientConnectionError
+from aiohttp import ClientConnectionError, ClientConnectorDNSError, ClientSSLError
 from homeassistant.components.media_player.const import MediaClass, MediaPlayerEntityFeature
 from homeassistant.components.media_source.models import BrowseMediaSource
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.azan.audio import Part
@@ -26,8 +28,11 @@ from custom_components.azan.repairs import AzanRepairs
 from custom_components.azan.schedule import Event
 from custom_components.azan.setup_support import (
     CHIME_SOURCE,
+    EchoProbe,
     calculation_defaults,
     detect_speakers,
+    diagnose_echo_url,
+    ensure_azan_hosting,
     probe_echo_url,
     scan_recordings,
     speaker_type,
@@ -151,35 +156,54 @@ async def test_failed_download_keeps_target_atomic(hass, aioclient_mock, tmp_pat
     assert not list(tmp_path.iterdir())
 
 
-@pytest.mark.parametrize(("status", "length", "get_status", "expected"), [
-    (200, 32, None, True),
-    (200, None, None, True),
-    (200, 99, None, False),
-    (405, None, 206, True),
-    (405, None, 200, True),
-    (401, 32, 401, False),
+@pytest.mark.parametrize(("status", "body", "exception", "expected"), [
+    (200, UUID(int=21).hex.encode(), None, ""),
+    (200, b"unexpected html page", None, "echo_wrong_content"),
+    (200, UUID(int=21).hex.encode() + b"extra", None, "echo_wrong_content"),
+    (404, b"", None, "echo_not_found"),
+    (401, b"", None, "echo_auth"),
+    (403, b"", None, "echo_auth"),
+    (302, b"", None, "echo_auth"),
+    (500, b"", None, "echo_http"),
+    (None, b"", TimeoutError(), "echo_timeout"),
+    (None, b"", ClientConnectionError(), "echo_unreachable"),
+    (None, b"", ClientConnectorDNSError(None, gaierror()), "echo_dns"),
+    (None, b"", ClientSSLError(None, OSError()), "echo_tls"),
 ])
-async def test_echo_head_probe(hass, aioclient_mock, tmp_path, status, length, get_status, expected):
+async def test_echo_probe_diagnostics(hass, aioclient_mock, tmp_path, status, body, exception, expected):
     hass.config.config_dir = str(tmp_path)
     token = UUID(int=21)
-    url = "https://ha.example.test"
+    base = "https://ha.example.test"
     filename = f"echo-check-{token.hex}.txt"
-    probe_url = f"{url}/local/azan/{filename}"
-    headers = {} if length is None else {"Content-Length": str(length)}
-    aioclient_mock.head(probe_url, status=status, headers=headers)
-    if get_status is not None:
-        aioclient_mock.get(probe_url, status=get_status)
+    probe_url = f"{base}/local/azan/{filename}"
+    if exception is None:
+        aioclient_mock.get(probe_url, status=status, content=body)
+    else:
+        aioclient_mock.get(probe_url, exc=exception)
     with patch("custom_components.azan.setup_support.uuid4", return_value=token):
-        assert await probe_echo_url(hass, url) is expected
+        assert await diagnose_echo_url(hass, base) == EchoProbe(probe_url, expected, "file_ready")
     assert not Path(hass.config.path("www", "azan", filename)).exists()
     assert not await probe_echo_url(hass, "https://127.0.0.1")
-    if get_status is None:
-        assert len(aioclient_mock.mock_calls) == 1
-    else:
-        assert len(aioclient_mock.mock_calls) == 2
-        method, _, _, headers = aioclient_mock.mock_calls[1]
-        assert method == "GET"
-        assert headers == {"Range": "bytes=0-0"}
+
+
+async def test_separately_checks_local_audio_and_public_https(hass, aioclient_mock, tmp_path):
+    hass.config.config_dir = str(tmp_path)
+    hass.config.internal_url = "http://ha.internal"
+    token = UUID(int=21)
+    route = f"/local/azan/echo-check-{token.hex}.txt"
+    base = "https://ha.example.test"
+    aioclient_mock.get(hass.config.internal_url + route, content=token.hex.encode())
+    aioclient_mock.get(base + route, exc=TimeoutError())
+    with patch("custom_components.azan.setup_support.uuid4", return_value=token):
+        assert await diagnose_echo_url(hass, base) == EchoProbe(base + route, "echo_timeout", "route_ready")
+
+
+async def test_reporting_local_write_failure_skips_network(hass, tmp_path):
+    hass.config.config_dir = str(tmp_path)
+    with patch("custom_components.azan.setup_support._write_probe", side_effect=OSError):
+        result = await diagnose_echo_url(hass, "https://ha.example.test")
+    assert result.error == "echo_file_failed"
+    assert result.local_status == "file_failed"
 
 
 async def _start(hass):
@@ -238,7 +262,7 @@ async def test_duplicate_home_location_can_be_changed(hass):
     assert duplicate["errors"] == {"base": "location_in_use"}
     result = await _advance(hass, manager, flow_id, {"latitude": 29.9})
     assert result["step_id"] == "wizard_location"
-    for step in ("wizard_no_speakers", "voices", "wizard_extras"):
+    for step in ("wizard_no_speakers", "voices", "wizard_extras", "wizard_test"):
         assert (await _advance(hass, manager, flow_id, {}))["step_id"] == step
     result = await _advance(hass, manager, flow_id, {})
     assert result["type"] == FlowResultType.CREATE_ENTRY
@@ -294,7 +318,8 @@ async def test_rerun_prefills_and_only_updates_edited_prayer_settings(hass, chan
         assert defaults[key] == saved[key]
     assert defaults["isha_reminder_minutes"] == 15
     assert defaults["maghrib_volume"] == 0.5
-    result = await _advance(hass, manager, flow_id, changes)
+    assert (await _advance(hass, manager, flow_id, changes))["step_id"] == "wizard_test"
+    result = await _advance(hass, manager, flow_id, {})
     assert result["type"] == FlowResultType.CREATE_ENTRY
     assert entry.options == saved | changes
 
@@ -312,7 +337,7 @@ async def test_rerun_preserves_speakers_when_none_are_detected(hass):
     entry.add_to_hass(hass)
     assert detect_speakers(hass) == []
     manager, flow_id = await _rerun(hass, entry)
-    for step in ("voices", "wizard_extras"):
+    for step in ("voices", "wizard_extras", "wizard_test"):
         assert (await _advance(hass, manager, flow_id, {}))["step_id"] == step
     assert (await _advance(hass, manager, flow_id, {}))["type"] == FlowResultType.CREATE_ENTRY
     assert entry.options == saved
@@ -328,7 +353,7 @@ async def _reach_echo_check(hass):
     return echo, manager, flow_id
 
 
-async def test_accept_unverified_echo_url_and_clear_startup_repair(hass, tmp_path):
+async def test_accept_unverified_echo_url_and_confirm_audible_test(hass, tmp_path):
     hass.config.config_dir = str(tmp_path)
     echo, manager, flow_id = await _reach_echo_check(hass)
 
@@ -337,14 +362,18 @@ async def test_accept_unverified_echo_url_and_clear_startup_repair(hass, tmp_pat
 
     with (
         patch("custom_components.azan.wizard.which", return_value="/usr/bin/ffmpeg"),
-        patch("custom_components.azan.wizard.probe_echo_url", return_value=False) as wizard_probe,
+        patch("custom_components.azan.wizard.diagnose_echo_url", return_value=EchoProbe(
+            "https://ha.example.test/local/azan/test.txt", "echo_timeout", "route_ready",
+        )) as wizard_probe,
+        patch("custom_components.azan.wizard.test_speakers", return_value={echo: "sent"}),
         patch("custom_components.azan.wizard.prepare_audio", side_effect=convert),
         patch("custom_components.azan.coordinator.prepare_audio", side_effect=convert),
         patch("custom_components.azan.repairs.probe_echo_url", return_value=False) as repair_probe,
     ):
         result = await _advance(hass, manager, flow_id, {"fajr": "https://audio.example.test/fajr.mp3"})
         assert result["step_id"] == "echo_reachability"
-        assert result["errors"] == {"base": "echo_unreachable"}
+        assert result["errors"] == {"base": "echo_timeout"}
+        assert result["description_placeholders"]["tested_url"].endswith("/test.txt")
         assert result["data_schema"]({})["echo_url"] == hass.config.external_url
         wizard_probe.assert_awaited_once_with(hass, hass.config.external_url)
         result = await _advance(hass, manager, flow_id, {
@@ -357,7 +386,9 @@ async def test_accept_unverified_echo_url_and_clear_startup_repair(hass, tmp_pat
         })
         assert result["step_id"] == "wizard_extras"
         assert (await _advance(hass, manager, flow_id, {}))["step_id"] == "wizard_test"
-        result = await _advance(hass, manager, flow_id, {})
+        outcome = await _advance(hass, manager, flow_id, {"test_action": "play"})
+        assert outcome["description_placeholders"]["sent"] == "Echo"
+        result = await _advance(hass, manager, flow_id, {"heard_echo": True})
         assert result["type"] == FlowResultType.CREATE_ENTRY
         entry = result["result"]
         assert entry.options["external_base_url"] == entry.options[CONF_CONFIRMED_ECHO_URL] == url
@@ -382,7 +413,7 @@ async def test_unexpected_echo_probe_error_returns_to_reachability(hass, caplog)
     _, manager, flow_id = await _reach_echo_check(hass)
     with (
         patch("custom_components.azan.wizard.which", return_value="/usr/bin/ffmpeg"),
-        patch("custom_components.azan.wizard.probe_echo_url", side_effect=RuntimeError("probe failed")),
+        patch("custom_components.azan.wizard.diagnose_echo_url", side_effect=RuntimeError("probe failed")),
     ):
         result = await _advance(hass, manager, flow_id, {"fajr": "https://audio.example.test/fajr.mp3"})
     assert result["step_id"] == "echo_reachability"
@@ -423,7 +454,7 @@ async def test_full_wizard_with_echo_and_real_media_service(hass, aioclient_mock
     with (
         patch("custom_components.azan.voice_flow.load_catalog", return_value=catalog),
         patch("custom_components.azan.wizard.which", return_value="/usr/bin/ffmpeg"),
-        patch("custom_components.azan.wizard.probe_echo_url", AsyncMock(return_value=True)),
+        patch("custom_components.azan.wizard.diagnose_echo_url", AsyncMock(return_value=EchoProbe())),
         patch("custom_components.azan.repairs.probe_echo_url", AsyncMock(return_value=True)),
         patch("custom_components.azan.wizard.prepare_audio", side_effect=convert),
         patch("custom_components.azan.setup_support.prepare_audio", side_effect=convert),
@@ -443,8 +474,8 @@ async def test_full_wizard_with_echo_and_real_media_service(hass, aioclient_mock
         }))["step_id"] == "wizard_test"
         test = await _advance(hass, manager, flow_id, {"test_action": "play", "test_prayer": "fajr"})
         assert test["step_id"] == "wizard_test_results"
-        assert "Nest" in test["description_placeholders"]["successful"]
-        assert "Echo" in test["description_placeholders"]["successful"]
+        assert "Nest" in test["description_placeholders"]["played"]
+        assert "Echo" in test["description_placeholders"]["sent"]
         assert any(call.get("media_content_id", "").endswith(CHIME_SOURCE) for call in actual_calls)
         assert {target for call in actual_calls if "echo-test.mp3" in call.get("message", "")
                 for target in call["target"]} == {echo, no_volume}
@@ -564,3 +595,62 @@ async def test_retry_failed_download_to_private_media(hass, aioclient_mock, tmp_
         assert entry.options["asr_azan_source"] == f"media-source://media_source/local/azan/{regular.filename}"
         assert (tmp_path / "media" / "azan" / regular.filename).read_bytes() == AUDIO
         assert not (tmp_path / "www" / "azan" / "packs").exists()
+
+
+async def test_dashboard_card_and_repeat_test_use_saved_entry(hass, tmp_path):
+    hass.config.config_dir = str(tmp_path)
+    speaker = _speaker(hass, "sonos", "Sonos")
+    entry = MockConfigEntry(domain="azan", version=2, title="Cairo", data=LOCATION, options={
+        "speakers": [{"entity_id": speaker, "type": "sonos"}],
+    })
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    manager = hass.config_entries.options
+    flow = await manager.async_init(entry.entry_id)
+    dashboard = await _advance(hass, manager, flow["flow_id"], {"next_step_id": "dashboard"})
+    placeholders = dashboard["description_placeholders"]
+    registry = er.async_get(hass)
+    button_id = registry.async_get_entity_id("button", "azan", f"{entry.entry_id}_speaker_test")
+    assert placeholders["device_url"].endswith(registry.async_get(button_id).device_id)
+    assert button_id in placeholders["card_yaml"]
+
+    with patch("custom_components.azan.wizard.test_speakers", return_value={speaker: "played"}) as test:
+        flow = await manager.async_init(entry.entry_id)
+        flow_id = flow["flow_id"]
+        assert (await _advance(hass, manager, flow_id, {"next_step_id": "speaker_test"}))["step_id"] == "wizard_test"
+        result = await _advance(hass, manager, flow_id, {"test_action": "play", "test_volume": 0.21})
+        assert result["description_placeholders"]["played"] == "Sonos"
+        test.assert_awaited_once_with(hass, entry.options["speakers"], "", 0.21, override_volume=True)
+        assert (await _advance(hass, manager, flow_id, {}))["reason"] == "speaker_test_finished"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_audio_route_works_without_www_at_http_setup(hass, hass_client_no_auth, tmp_path):
+    hass.config.config_dir = str(tmp_path)
+    assert not (tmp_path / "www").exists()
+    assert await async_setup_component(hass, "http", {"http": {}})
+    # Match HomeAssistantHTTP.start(): Core leaves the router open so that
+    # integrations can register routes after the HTTP server starts.
+    with patch.object(hass.http.app.router, "freeze", lambda: None):
+        client = await hass_client_no_auth()
+    assert (await client.get("/local/azan/sample.mp3")).status == 404
+    await ensure_azan_hosting(hass)
+    await hass.async_add_executor_job((tmp_path / "www/azan/sample.mp3").write_bytes, AUDIO)
+    response = await client.get("/local/azan/sample.mp3")
+    assert response.status == 200
+    assert await response.read() == AUDIO
+    await ensure_azan_hosting(hass)
+
+
+@pytest.mark.parametrize(("external_url", "error"), [
+    (None, "echo_no_external_url"),
+    ("http://ha.example.test", "invalid_echo_url"),
+])
+async def test_echo_requires_public_https(hass, external_url, error):
+    _, manager, flow_id = await _reach_echo_check(hass)
+    hass.config.external_url = external_url
+    with patch("custom_components.azan.wizard.which", return_value="/usr/bin/ffmpeg"):
+        result = await _advance(hass, manager, flow_id, {"fajr": "https://audio.example.test/fajr.mp3"})
+    assert result["errors"] == {"base": error}
+    assert result["description_placeholders"]["network_settings"] == "/config/network"

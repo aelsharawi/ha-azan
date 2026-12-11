@@ -36,7 +36,7 @@ async def test_user_setup_and_duplicate(hass):
     with patch(
         "custom_components.azan.async_setup_entry", new_callable=AsyncMock, return_value=True,
     ):
-        for step in ("wizard_no_speakers", "voices", "wizard_extras"):
+        for step in ("wizard_no_speakers", "voices", "wizard_extras", "wizard_test"):
             result = await hass.config_entries.flow.async_configure(flow["flow_id"], {})
             assert result["step_id"] == step
         result = await hass.config_entries.flow.async_configure(flow["flow_id"], {})
@@ -70,7 +70,7 @@ async def test_custom_angles_and_invalid_zone(hass):
     with patch(
         "custom_components.azan.async_setup_entry", new_callable=AsyncMock, return_value=True,
     ):
-        for _ in range(4):
+        for _ in range(5):
             result = await hass.config_entries.flow.async_configure(flow_id, {})
     assert result["type"] == FlowResultType.CREATE_ENTRY
     assert result["data"]["fajr_angle"] == 19.2
@@ -85,7 +85,9 @@ async def test_options_detect_alexa(hass):
     options = hass.config_entries.options
     form = await options.async_init(entry.entry_id)
     assert form["type"] == FlowResultType.MENU
-    assert form["menu_options"] == ["settings", "recitations", "rerun_wizard", "more_voices"]
+    assert form["menu_options"] == [
+        "speaker_test", "dashboard", "settings", "recitations", "rerun_wizard", "more_voices",
+    ]
     form = await options.async_configure(form["flow_id"], {"next_step_id": "settings"})
     assert form["step_id"] == "audio"
     form = await options.async_configure(form["flow_id"], {"fajr_azan_source": "/local/fajr.mp3"})

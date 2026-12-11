@@ -18,6 +18,7 @@ from homeassistant.const import EVENT_SERVICE_REGISTERED, EVENT_SERVICE_REMOVED
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import (
     async_call_later,
@@ -94,6 +95,9 @@ class AzanCoordinator:
     ) -> None:
         self.hass = hass
         self.entry = entry
+        self.device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry.entry_id)}, name=entry.title, entry_type=DeviceEntryType.SERVICE,
+        )
         self.options = entry.options
         self.speakers: list[Speaker] = self.options.get("speakers", [])
         self.notifications_only = bool(self.options.get("notifications_only") and not self.speakers)

@@ -6,10 +6,12 @@ from typing import Any
 from uuid import uuid4
 
 import voluptuous as vol
+import yaml
 from homeassistant import config_entries, data_entry_flow
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.selector import (
     BooleanSelector,
@@ -78,7 +80,50 @@ class AzanOptionsFlow(SetupWizard, config_entries.OptionsFlow):
             self._options.get("recitations", []),
         )}
         return self.async_show_menu(
-            step_id="init", menu_options=["settings", "recitations", "rerun_wizard", "more_voices"],
+            step_id="init", menu_options=[
+                "speaker_test", "dashboard", "settings", "recitations", "rerun_wizard", "more_voices",
+            ],
+        )
+
+    async def async_step_speaker_test(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Run the same short test against the saved speakers."""
+        self._post_install_test = True
+        self._location = dict(self.config_entry.data)
+        self._options = {**self.config_entry.options, "speakers": self.config_entry.options.get("speakers", [])}
+        return await self.async_step_wizard_test()
+
+    async def async_step_dashboard(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Show the service device and a paste-ready card with the actual entity IDs."""
+        if user_input is not None:
+            return await self.async_step_init()
+        entry = self.config_entry
+        device = dr.async_get(self.hass).async_get_device(identifiers={(DOMAIN, entry.entry_id)})
+        registry = er.async_get(self.hass)
+        cards = []
+        for domain, key in [
+            ("sensor", "next_prayer"), *(("sensor", key) for key in TIME_KEYS),
+            ("switch", "mute"), *(("switch", f"{prayer}_azan") for prayer in PRAYERS),
+            ("button", "speaker_test"),
+        ]:
+            entity_id = registry.async_get_entity_id(domain, DOMAIN, f"{entry.entry_id}_{key}")
+            if not entity_id or registry.async_get(entity_id).disabled:
+                continue
+            card = {"type": "tile", "entity": entity_id}
+            if domain == "button":
+                card["tap_action"] = {
+                    "action": "perform-action", "perform_action": "button.press",
+                    "target": {"entity_id": entity_id},
+                }
+            cards.append(card)
+        if not device or not cards:
+            return self.async_abort(reason="dashboard_not_ready")
+        return self.async_show_form(
+            step_id="dashboard",
+            data_schema=vol.Schema({}),
+            description_placeholders={
+                "device_url": f"/config/devices/device/{device.id}",
+                "card_yaml": yaml.safe_dump({"type": "vertical-stack", "cards": cards}, sort_keys=False),
+            },
         )
 
     async def async_step_rerun_wizard(self, user_input: dict[str, Any] | None = None) -> FlowResult:

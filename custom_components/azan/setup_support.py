@@ -16,7 +16,7 @@ from time import monotonic
 from urllib.parse import quote, urlsplit
 from uuid import uuid4
 
-from aiohttp import ClientError, ClientTimeout, hdrs
+from aiohttp import ClientConnectorDNSError, ClientError, ClientSSLError, ClientTimeout
 from homeassistant.components import media_source
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.components.media_player.const import MediaClass, MediaPlayerEntityFeature
@@ -32,6 +32,7 @@ from .player import (
     AlexaPlayer,
     GenericPlayer,
     _atomic_write,
+    alexa_base_url,
     generic_url,
     prepare_audio,
     valid_external_url,
@@ -176,32 +177,71 @@ def _write_probe(path: Path, token: bytes) -> None:
     _atomic_write(path, token)
 
 
-async def probe_echo_url(hass: HomeAssistant, base_url: str) -> bool:
-    """Check that the HTTPS URL serves a new static file without authentication."""
+@dataclass(frozen=True)
+class EchoProbe:
+    """Separate the local file check from the server's public HTTPS request."""
+
+    url: str = ""
+    error: str = ""
+    local_status: str = "not_checked"
+
+
+async def _probe_file(hass: HomeAssistant, url: str, body: bytes) -> str:
+    session = async_get_clientsession(hass)
+    try:
+        # GET the nonce itself. A proxy login page can return 200 to both HEAD and GET.
+        async with session.get(url, allow_redirects=False, timeout=ClientTimeout(total=8)) as response:
+            if response.status in (401, 403) or 300 <= response.status < 400:
+                return "echo_auth"
+            if response.status == 404:
+                return "echo_not_found"
+            if response.status != 200:
+                return "echo_http"
+            received = bytearray()
+            async for chunk in response.content.iter_chunked(len(body) + 1):
+                received.extend(chunk)
+                if len(received) > len(body):
+                    return "echo_wrong_content"
+            return "" if received == body else "echo_wrong_content"
+    except ClientSSLError:
+        return "echo_tls"
+    except ClientConnectorDNSError:
+        return "echo_dns"
+    except TimeoutError:
+        return "echo_timeout"
+    except (ClientError, OSError):
+        return "echo_unreachable"
+
+
+async def diagnose_echo_url(hass: HomeAssistant, base_url: str) -> EchoProbe:
+    """Check staging and, when configured, local serving before trying public HTTPS."""
     if not is_public_https(base_url):
-        return False
+        return EchoProbe(error="invalid_echo_url")
     token = uuid4().hex
     body = token.encode()
     relative = f"echo-check-{token}.txt"
+    route = f"/local/azan/{relative}"
+    url = base_url.rstrip("/") + route
     path = Path(hass.config.path("www", "azan", relative))
     try:
-        await ensure_azan_hosting(hass)
-        await hass.async_add_executor_job(_write_probe, path, body)
-        session = async_get_clientsession(hass)
-        url = f"{base_url.rstrip('/')}/local/azan/{relative}"
-        timeout = ClientTimeout(total=8)
-        async with session.head(url, allow_redirects=False, timeout=timeout) as response:
-            if response.status == 200:
-                return response.headers.get(hdrs.CONTENT_LENGTH) in (None, str(len(body)))
-        async with session.get(
-            url, headers={hdrs.RANGE: "bytes=0-0"}, allow_redirects=False, timeout=timeout,
-        ) as response:
-            return response.status in (200, 206)
-    except (ClientError, OSError, TimeoutError):
-        return False
+        try:
+            await ensure_azan_hosting(hass)
+            await hass.async_add_executor_job(_write_probe, path, body)
+        except OSError:
+            return EchoProbe(url, "echo_file_failed", "file_failed")
+        local_status = "file_ready"
+        if internal := hass.config.internal_url:
+            local_error = await _probe_file(hass, internal.rstrip("/") + route, body)
+            local_status = "route_failed" if local_error else "route_ready"
+        return EchoProbe(url, await _probe_file(hass, url, body), local_status)
     finally:
         with suppress(OSError):
             await hass.async_add_executor_job(path.unlink, True)
+
+
+async def probe_echo_url(hass: HomeAssistant, base_url: str) -> bool:
+    """Return whether an unauthenticated HTTPS request got the exact probe file."""
+    return not (await diagnose_echo_url(hass, base_url)).error
 
 
 def media_root(hass: HomeAssistant) -> tuple[str, Path] | None:
@@ -301,34 +341,43 @@ async def ensure_chime(hass: HomeAssistant) -> None:
 
 
 async def test_speakers(
-    hass: HomeAssistant, speakers: list[Speaker], base_url: str, volume: float,
-) -> dict[str, bool]:
-    """Send the short chime through the usual generic or Echo playback path."""
+    hass: HomeAssistant, speakers: list[Speaker], base_url: str, volume: float, *, override_volume: bool = False,
+) -> dict[str, str]:
+    """Send the short chime and distinguish dispatch from audible confirmation."""
     await ensure_chime(hass)
     echo_parts = []
-    if base_url and any(item["type"] == "alexa" for item in speakers):
+    has_echo = any(item["type"] == "alexa" for item in speakers)
+    if has_echo:
+        base_url = alexa_base_url(hass, base_url) or ""
+    if base_url and has_echo:
         converted = await prepare_audio(
             hass, None, {"wizard_test": (CHIME_SOURCE, 0)}, asyncio.Lock(),
         )
         echo_parts = converted.get((CHIME_SOURCE, 0), [])
 
-    async def play(speaker: Speaker) -> bool:
+    async def play(speaker: Speaker) -> str:
         entity_id = speaker["entity_id"]
         echo = speaker["type"] == "alexa"
         player = (AlexaPlayer if echo else GenericPlayer)(hass, entity_id)
-        if (echo and not echo_parts) or not await player.wait_available(0):
-            return False
+        if not await player.wait_available(0):
+            return "speaker_unreachable"
+        if echo and not echo_parts:
+            return "audio_unreachable"
         saved_volume = player.volume() if player.supports_volume() else None
-        test_volume = speaker.get("volume_override", volume) if saved_volume is not None else None
+        selected_volume = volume if override_volume else speaker.get("volume_override", volume)
+        test_volume = selected_volume if saved_volume is not None else None
         try:
             async with asyncio.timeout(20):
                 if echo:
                     await player.play(echo_parts, base_url, test_volume, False)
-                    return True
-                url = await generic_url(hass, CHIME_SOURCE, entity_id)
-                return await player.play(url, test_volume, timeout=18)
+                    return "sent"
+                try:
+                    url = await generic_url(hass, CHIME_SOURCE, entity_id)
+                except (HomeAssistantError, ValueError, OSError):
+                    return "audio_unreachable"
+                return "played" if await player.play(url, test_volume, timeout=18) else "speaker_unreachable"
         except (HomeAssistantError, ValueError, OSError, TimeoutError):
-            return False
+            return "speaker_unreachable"
         finally:
             if saved_volume is not None:
                 with suppress(HomeAssistantError, OSError, TimeoutError):
