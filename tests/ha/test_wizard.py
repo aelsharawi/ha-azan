@@ -630,7 +630,10 @@ async def test_audio_route_works_without_www_at_http_setup(hass, hass_client_no_
     hass.config.config_dir = str(tmp_path)
     assert not (tmp_path / "www").exists()
     assert await async_setup_component(hass, "http", {"http": {}})
-    client = await hass_client_no_auth()
+    # Match HomeAssistantHTTP.start(): Core leaves the router open so that
+    # integrations can register routes after the HTTP server starts.
+    with patch.object(hass.http.app.router, "freeze", lambda: None):
+        client = await hass_client_no_auth()
     assert (await client.get("/local/azan/sample.mp3")).status == 404
     await ensure_azan_hosting(hass)
     await hass.async_add_executor_job((tmp_path / "www/azan/sample.mp3").write_bytes, AUDIO)
