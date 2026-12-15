@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.3
 
 - Improved Echo address checks and added a repeatable speaker test and dashboard card to the configuration menu.
 - Corrected prayer dates across the international date line and skipped-midnight daylight saving transitions. Omit Asr when the sun stays below the horizon.
