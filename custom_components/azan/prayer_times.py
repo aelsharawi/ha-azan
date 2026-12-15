@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
-from math import acos, asin, atan, atan2, cos, degrees, floor, radians, sin, sqrt, tan
+from math import acos, asin, atan, atan2, cos, degrees, floor, pi, radians, sin, sqrt, tan
 
 PRAYERS = ("fajr", "dhuhr", "asr", "maghrib", "isha")
 TIME_KEYS = ("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha")
@@ -106,8 +106,12 @@ def compute_times(
     """Return rounded prayer times; omit solar events with no solution for the date."""
     convention = METHODS[method] if isinstance(method, str) else method
     latitude = radians(lat)
-    # A Gregorian ordinal starts at midnight, as do the initial day fractions.
-    julian = date.toordinal() + 1721424.5 - lon / 360
+    # Choose the solar day whose noon is closest to local noon. Across the date
+    # line the longitude and civil UTC offset can differ by a whole day.
+    noon_offset = datetime.combine(date, time(12), tz).utcoffset() or timedelta()
+    correction = noon_offset.total_seconds() / 3600 - lon / 15
+    solar_date = date - timedelta(days=round(correction / 24))
+    julian = solar_date.toordinal() + 1721424.5 - lon / 360
     horizon = 0.833 + 0.0347 * sqrt(max(0, elevation))
     sunrise = _at_angle(julian + 6 / 24, latitude, horizon, morning=True)
     sunset = _at_angle(julian + 18 / 24, latitude, horizon)
@@ -116,7 +120,12 @@ def compute_times(
     asr_day = julian + 13 / 24
     declination, _ = _sun_position(asr_day)
     shadow = {"shafi": 1, "hanafi": 2}[school]
-    asr_angle = -degrees(atan(1 / (shadow + tan(abs(latitude - declination)))))
+    zenith = abs(latitude - declination)
+    # The shadow formula requires the sun to be above the horizon at noon.
+    asr = None
+    if zenith < pi / 2:
+        asr_angle = -degrees(atan(1 / (shadow + tan(zenith))))
+        asr = _at_angle(asr_day, latitude, asr_angle)
 
     fajr = _at_angle(julian + 5 / 24, latitude, convention.fajr_angle, morning=True)
     fajr = _limit_twilight(
@@ -143,11 +152,9 @@ def compute_times(
 
     hours = dict(zip(TIME_KEYS, (
         fajr, sunrise, _solar_noon(julian + 12 / 24),
-        _at_angle(asr_day, latitude, asr_angle), maghrib, isha,
+        asr, maghrib, isha,
     ), strict=True))
-    noon_offset = datetime.combine(date, time(12), tz).utcoffset() or timedelta()
-    correction = noon_offset.total_seconds() / 3600 - lon / 15
-    utc_midnight = datetime.combine(date, time(), UTC)
+    utc_midnight = datetime.combine(solar_date, time(), UTC)
     adjustments = offsets or {}
     return {
         key: (

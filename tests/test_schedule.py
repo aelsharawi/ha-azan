@@ -62,3 +62,13 @@ def test_suhoor_schedule(schedule, ramadan, minutes, enabled, expected):
     if enabled:
         expected_events.append(schedule.Event(fajr, "fajr", "azan"))
     assert events == expected_events
+
+
+def test_fall_back_cutoff_uses_instant_not_wall_clock(schedule):
+    tz = ZoneInfo("Europe/London")
+    prayer = datetime(2026, 10, 25, 1, 10, tzinfo=tz, fold=1)
+    events = schedule.build_events({"fajr": prayer}, {})
+    reminder, azan = events
+    assert (reminder.when.hour, reminder.when.minute, reminder.when.fold) == (1, 55, 0)
+    assert azan.when.timestamp() - reminder.when.timestamp() == 900
+    assert schedule.due_events(events, prayer) == [azan]

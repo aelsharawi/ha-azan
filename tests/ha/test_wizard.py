@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 from dataclasses import asdict, replace
+from datetime import timedelta
 from pathlib import Path
 from socket import gaierror
 from unittest.mock import AsyncMock, patch
@@ -37,6 +38,7 @@ from custom_components.azan.setup_support import (
     scan_recordings,
     speaker_type,
 )
+from custom_components.azan.voice_flow import VoiceFlow
 from custom_components.azan.voices import (
     MAX_VOICE_BYTES,
     VoiceDownloadError,
@@ -516,7 +518,7 @@ async def test_migrate_unchanged_entry(hass):
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_notifications_without_speakers(hass):
+async def test_notifications_without_speakers(hass, freezer):
     entry = MockConfigEntry(domain="azan", version=2, title="Cairo", data=LOCATION, options={
         "notifications_only": True, "fajr_reminder_minutes": 0, "dhuhr_reminder_minutes": 15,
     })
@@ -525,7 +527,10 @@ async def test_notifications_without_speakers(hass):
     coordinator = entry.runtime_data
     with patch("custom_components.azan.coordinator.persistent_notification.async_create") as notify:
         when = coordinator.today["dhuhr"]
-        await coordinator._scheduled(Event(when, "dhuhr", "reminder"), 0)
+        reminder = when - timedelta(minutes=15)
+        freezer.move_to(reminder)
+        await coordinator._scheduled(Event(reminder, "dhuhr", "reminder"), 0)
+        freezer.move_to(when)
         await coordinator._scheduled(Event(when, "dhuhr", "azan"), 0)
     assert [call.args[1] for call in notify.call_args_list] == [
         "Dhuhr is in 15 minutes.", "It is time for Dhuhr.",
@@ -654,3 +659,16 @@ async def test_echo_requires_public_https(hass, external_url, error):
         result = await _advance(hass, manager, flow_id, {"fajr": "https://audio.example.test/fajr.mp3"})
     assert result["errors"] == {"base": error}
     assert result["description_placeholders"]["network_settings"] == "/config/network"
+
+
+async def test_voice_download_without_percentage_progress(hass, voice, aioclient_mock, tmp_path):
+    # The voice mixin alone has no async_update_progress, like HA 2024.12.
+    flow = VoiceFlow()
+    flow.hass = hass
+    flow._catalog = {voice.id: voice}
+    flow._selected = {"dhuhr": voice.id}
+    hass.config.config_dir = str(tmp_path)
+    aioclient_mock.get(voice.download_url, content=AUDIO)
+    sources = await flow._download_voices()
+    assert sources[voice.id].startswith("/local/azan/packs/")
+    assert flow._downloaded_names == [voice.name]

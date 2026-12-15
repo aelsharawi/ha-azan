@@ -62,3 +62,37 @@ def test_polar_day_omits_missing_events(prayer_times):
     )
     assert "dhuhr" in times
     assert "sunrise" not in times
+    assert "asr" in times
+
+
+@pytest.mark.parametrize("school", ["shafi", "hanafi"])
+@pytest.mark.parametrize(("day", "lat"), [(date(2026, 12, 21), 70), (date(2026, 6, 21), -70)])
+def test_no_asr_when_sun_never_rises_above_horizon(prayer_times, school, day, lat):
+    times = prayer_times.compute_times(day, lat, 0, ZoneInfo("UTC"), school=school)
+    assert "dhuhr" in times
+    assert "asr" not in times
+
+
+@pytest.mark.parametrize(("zone", "lat", "lon", "shift"), [
+    ("Pacific/Kiritimati", 1.87, -157.43, -1),
+    ("Pacific/Apia", -13.83, -171.75, -1),
+    ("America/Adak", 52.84, 173.18, 1),
+])
+def test_local_solar_day_across_date_line(prayer_times, zone, lat, lon, shift):
+    day = date(2026, 1, 1)
+    local = prayer_times.compute_times(day, lat, lon, ZoneInfo(zone))
+    # The same location observed in UTC uses the adjacent solar calculation date.
+    reference = prayer_times.compute_times(day + timedelta(days=shift), lat, lon, ZoneInfo("UTC"))
+    assert set(local) == set(prayer_times.TIME_KEYS)
+    assert all(when.date() == day for when in local.values())
+    assert local == reference
+
+
+def test_high_latitude_isha_keeps_next_calendar_date(prayer_times):
+    day = date(2026, 6, 21)
+    times = prayer_times.compute_times(
+        day, 64.14, -21.94, ZoneInfo("Atlantic/Reykjavik"), high_lat="angle based",
+    )
+    assert times["dhuhr"].date() == day
+    assert times["isha"].date() == day + timedelta(days=1)
+    assert times["isha"] > times["maghrib"]
