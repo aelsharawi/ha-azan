@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from functools import partial
+from math import ceil
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -20,11 +21,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.event import (
-    async_call_later,
-    async_track_point_in_time,
-    async_track_time_change,
-)
+from homeassistant.helpers.event import async_call_later, async_track_point_in_time
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.translation import async_get_translations
@@ -159,12 +156,7 @@ class AzanCoordinator:
         self._running = True
         self._compute(dt_util.utcnow())
         self.async_reschedule()
-        if self.tz.key == self.hass.config.time_zone:
-            self._listeners.append(async_track_time_change(
-                self.hass, self._refresh, hour=0, minute=0, second=5,
-            ))
-        else:
-            self._schedule_location_midnight()
+        self._schedule_location_midnight()
 
         if any(speaker["type"] == "alexa" for speaker in self.speakers):
             sources = prayer_echo_sources(self.options)
@@ -340,22 +332,20 @@ class AzanCoordinator:
         return None
 
     @callback
-    def _refresh(self, _: datetime) -> None:
-        now = dt_util.utcnow()
-        self._compute(now)
-        self.async_reschedule(now)
-
-    @callback
     def _schedule_location_midnight(self) -> None:
-        tomorrow = dt_util.utcnow().astimezone(self.tz).date() + timedelta(days=1)
-        when = datetime.combine(tomorrow, time(second=5), self.tz)
+        tomorrow = self._date + timedelta(days=1)
+        # A recurring 00:00 pattern skips the entire date when DST starts at
+        # midnight. Convert the boundary to an instant even inside that gap.
+        when = datetime.combine(tomorrow, time(second=5), self.tz).astimezone(UTC)
         self._midnight = async_track_point_in_time(self.hass, self._location_midnight, when)
 
     @callback
-    def _location_midnight(self, now: datetime) -> None:
+    def _location_midnight(self, _: datetime) -> None:
         self._midnight = None
         if self._running:
-            self._refresh(now)
+            now = dt_util.utcnow()
+            self._compute(now)
+            self.async_reschedule(now)
             self._schedule_location_midnight()
 
     @callback
@@ -483,9 +473,16 @@ class AzanCoordinator:
                 await self._launch(event.item, event.kind, self.speakers, generation, automatic=True)
             return
 
+        deadline = None
+        if event.kind == "reminder":
+            lead = self._timing[event.prayer]["reminder_minutes"]
+            deadline = event.when.astimezone(UTC) + timedelta(minutes=lead)
         source = self.options.get(source_key(event.prayer, event.kind))
         notification = self.notifications_only and event.kind in {"azan", "reminder"}
-        enabled = bool(source or notification) and self._enabled(event.prayer, event.kind)
+        enabled = (
+            bool(source or notification) and self._enabled(event.prayer, event.kind)
+            and (deadline is None or dt_util.utcnow() < deadline)
+        )
         interrupted = enabled and self._interrupt_recitation()
         if not enabled or (event.kind in _REMINDER_KINDS and self._playback_busy and not interrupted):
             self._mark_handled(event)
@@ -500,7 +497,7 @@ class AzanCoordinator:
             await self._save()
             if generation == self._generation and self._enabled(event.prayer, event.kind):
                 if notification:
-                    await self._prayer_notification(event)
+                    await self._prayer_notification(event, deadline)
                     return
                 dua = (self.options.get(source_key(event.prayer, "dua"))
                        if event.kind == "azan" else None)
@@ -514,15 +511,20 @@ class AzanCoordinator:
                 await self._launch(
                     event.prayer, event.kind, self.speakers, generation,
                     source=source, dua=dua, ramadan_dua=ramadan_dua, automatic=True,
+                    deadline=deadline,
                 )
 
-    async def _prayer_notification(self, event: Event) -> None:
+    async def _prayer_notification(self, event: Event, deadline: datetime | None) -> None:
         translations = await async_get_translations(
             self.hass, self.hass.config.language, "common", {DOMAIN},
         )
         prefix = f"component.{DOMAIN}.common."
         prayer = translations.get(f"{prefix}{event.prayer}", event.prayer.title())
-        minutes = self._timing[event.prayer]["reminder_minutes"]
+        minutes = 0
+        if deadline is not None:
+            minutes = ceil((deadline - dt_util.utcnow()).total_seconds() / 60)
+            if minutes <= 0:
+                return
         fallback = "{prayer} is in {minutes} minutes." if event.kind == "reminder" else "It is time for {prayer}."
         self._event(event.prayer, event.kind, "start")
         persistent_notification.async_create(
@@ -576,10 +578,11 @@ class AzanCoordinator:
         self, subject: str | Recitation, kind: ClipKind, speakers: list[Speaker], generation: int, *,
         source: str | None = None, dua: str | None = None, ramadan_dua: str | None = None,
         automatic: bool = False, replay: bool = False, delay: float = 0,
+        deadline: datetime | None = None,
     ) -> None:
         task = self._background(
             self._sequence(
-                subject, kind, speakers, source, dua, ramadan_dua, automatic, replay, delay,
+                subject, kind, speakers, source, dua, ramadan_dua, automatic, replay, delay, deadline,
             ),
             f"play {subject.id if isinstance(subject, Recitation) else subject} {kind}",
         )
@@ -672,9 +675,14 @@ class AzanCoordinator:
             else:
                 assert isinstance(player, GenericPlayer) and playback.generic_url
                 if kind == "recitation":
-                    await player.play(playback.generic_url, volume, timeout=_RECITATION_TIMEOUT)
+                    played = await player.play(
+                        playback.generic_url, volume, timeout=_RECITATION_TIMEOUT,
+                    )
                 else:
-                    await player.play(playback.generic_url, volume)
+                    played = await player.play(playback.generic_url, volume)
+                if not played:
+                    await self._notify_failure(speaker, subject, kind, "playback unconfirmed")
+                    return None
         except (HomeAssistantError, OSError, ValueError, TimeoutError) as err:
             _LOGGER.debug("Playback service failed for %s: %s", speaker["entity_id"], type(err).__name__)
             await self._notify_failure(speaker, subject, kind, "playback failed")
@@ -727,6 +735,7 @@ class AzanCoordinator:
     async def _sequence(
         self, subject: str | Recitation, kind: ClipKind, speakers: list[Speaker], source: str | None,
         dua: str | None, ramadan_dua: str | None, automatic: bool, replay: bool, delay: float,
+        deadline: datetime | None,
     ) -> None:
         try:
             if delay:
@@ -742,7 +751,9 @@ class AzanCoordinator:
                 return
             if ramadan_dua:
                 await self._clip(subject, "ramadan_dua", speakers, ramadan_dua, None, automatic, False)
-            successful = await self._clip(subject, kind, speakers, recording, dua, automatic, replay)
+            successful = await self._clip(
+                subject, kind, speakers, recording, dua, automatic, replay, deadline=deadline,
+            )
             if dua and successful and not self.muted:
                 await self._clip(
                     subject, "dua", [speaker for speaker in speakers
@@ -766,7 +777,7 @@ class AzanCoordinator:
 
     async def _clip(
         self, subject: str | Recitation, kind: ClipKind, speakers: list[Speaker], source: str,
-        dua: str | None, automatic: bool, replay: bool,
+        dua: str | None, automatic: bool, replay: bool, *, deadline: datetime | None = None,
     ) -> set[str]:
         playback = await self._prepare_playback(speakers, subject, kind, source)
         dispatched: list[Speaker] = []
@@ -776,8 +787,17 @@ class AzanCoordinator:
         async def dispatch(speaker: Speaker) -> str | None:
             nonlocal started
             player = self._player(speaker)
-            if not await player.wait_available(timeout):
+            # A late speaker must not hold the prayer slot past the azan.
+            wait = timeout
+            if deadline is not None:
+                remaining = (deadline - dt_util.utcnow()).total_seconds()
+                if remaining <= 0:
+                    return None
+                wait = min(wait, remaining)
+            if not await player.wait_available(wait):
                 await self._notify_failure(speaker, subject, kind, "offline")
+                return None
+            if deadline is not None and dt_util.utcnow() >= deadline:
                 return None
             if not self._enabled(subject, kind, automatic=automatic):
                 return None
@@ -793,14 +813,22 @@ class AzanCoordinator:
                     "prayer": subject, "dua": dua,
                     "due": (now + timedelta(seconds=playback.estimated_seconds())).isoformat(),
                 } if dua else None
+            saved = self._state["saved_volumes"]
+            already_saved = player.entity_id in saved
             if (
-                self.options.get("restore_volume", True)
+                not already_saved and self.options.get("restore_volume", True)
                 and player.supports_volume()
                 and (volume := player.volume()) is not None
             ):
-                self._state["saved_volumes"].setdefault(player.entity_id, volume)
+                saved[player.entity_id] = volume
             await self._save()
-            if first:
+            # Storage can stall after the speaker becomes available. Discard only
+            # this attempt's snapshot when no command was sent to the speaker.
+            if deadline is not None and dt_util.utcnow() >= deadline:
+                if not already_saved:
+                    saved.pop(player.entity_id, None)
+                return None
+            if not started:
                 self._event(subject, kind, "start")
                 started = True
             dispatched.append(speaker)
@@ -810,8 +838,8 @@ class AzanCoordinator:
             async with asyncio.TaskGroup() as group:
                 tasks = [group.create_task(dispatch(speaker)) for speaker in playback.speakers]
             successful = {result for task in tasks if (result := task.result())}
-            if started:
-                await self._finish_clip(subject, kind, bool(dua and successful), emit_end=True)
+            if self._state["playing"]:
+                await self._finish_clip(subject, kind, bool(dua and successful), emit_end=started)
         except asyncio.CancelledError:
             if (self._stopping or self._recitation_interrupted) and (
                 started or self._state["playing"]
@@ -903,7 +931,15 @@ class AzanCoordinator:
             await self._launch(prayer, "dua", self.speakers, generation,
                                source=action.dua, automatic=True, delay=action.delay_seconds)
         elif action.kind == "play_reminder":
-            await self._launch(prayer, "reminder", self.speakers, generation, automatic=True)
+            deadline = times[prayer].astimezone(UTC)
+            if not self._enabled(prayer, "reminder") or dt_util.utcnow() >= deadline:
+                return
+            if self.notifications_only:
+                await self._prayer_notification(reminder_events[prayer], deadline)
+            else:
+                await self._launch(
+                    prayer, "reminder", self.speakers, generation, automatic=True, deadline=deadline,
+                )
 
     async def async_stop(self) -> None:
         """Stop this entry's current sequence and invalidate queued playback."""

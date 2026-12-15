@@ -14,9 +14,11 @@ from homeassistant.components.media_player.const import MediaPlayerEntityFeature
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.azan.audio import Part
+from custom_components.azan.player import GenericPlayer
+from custom_components.azan.prayer_times import PRAYERS
 from custom_components.azan.schedule import Event
 
 SOURCE = "https://recording.example.test/fajr.mp3"
@@ -203,3 +205,154 @@ async def test_scheduled_iftar_sequence(hass, freezer, fail):
         (kind, phase) for kind in ("ramadan_dua", "azan", "dua") for phase in ("start", "end")
     ]
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("home_zone", ["Africa/Cairo", "UTC"])
+@pytest.mark.parametrize("transition", [
+    datetime(2026, 4, 23, 22, tzinfo=UTC),  # Skipped midnight, directly to 01:00.
+    datetime(2026, 10, 29, 22, tzinfo=UTC),  # Midnight after two occurrences of 23:00.
+    datetime(2026, 12, 15, 22, tzinfo=UTC),  # Ordinary midnight.
+])
+async def test_location_date_refreshes_at_midnight(hass, freezer, home_zone, transition):
+    before = transition - timedelta(seconds=15)
+    if transition.month == 10:
+        before -= timedelta(hours=1)
+    freezer.move_to(before)
+    await hass.config.async_set_time_zone(home_zone)
+    entry = MockConfigEntry(domain="azan", data=LOCATION)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    coordinator = entry.runtime_data
+    tomorrow = coordinator.tomorrow
+    previous_hijri = coordinator.hijri_date
+    if transition.month == 10:
+        repeated_hour = transition - timedelta(minutes=59)
+        freezer.move_to(repeated_hour)
+        async_fire_time_changed(hass, repeated_hour)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert coordinator.hijri_date == previous_hijri
+        assert coordinator.tomorrow == tomorrow
+    after = transition + timedelta(seconds=6)
+    freezer.move_to(after)
+    async_fire_time_changed(hass, after)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert coordinator.today == tomorrow
+    assert coordinator.hijri_date != previous_hijri
+    assert coordinator.next == ("fajr", tomorrow["fajr"])
+    registry = er.async_get(hass)
+    for prayer in PRAYERS:
+        sensor = registry.async_get_entity_id("sensor", "azan", f"{entry.entry_id}_{prayer}")
+        assert datetime.fromisoformat(hass.states.get(sensor).state) == tomorrow[prayer]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_recovered_notification_counts_down_only_once(hass, freezer):
+    freezer.move_to(datetime(2026, 12, 4, 8, tzinfo=UTC))
+    entry = MockConfigEntry(domain="azan", data=LOCATION, options={
+        "notifications_only": True, "dhuhr_reminder_minutes": 15,
+    })
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    coordinator = entry.runtime_data
+    prayer = coordinator.today["dhuhr"].astimezone(UTC)
+    event = Event(prayer - timedelta(minutes=15), "dhuhr", "reminder")
+    freezer.move_to(prayer - timedelta(minutes=11, seconds=30))
+    with patch("custom_components.azan.coordinator.persistent_notification.async_create") as notify:
+        await coordinator._recover()
+        # A queued alarm and a second restart must both respect the durable marker.
+        await coordinator._scheduled(event, 0)
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await entry.runtime_data._recover()
+    assert [call.args[1] for call in notify.call_args_list] == ["Dhuhr is in 12 minutes."]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_unconfirmed_speaker_excluded_from_following_dua(hass, freezer):
+    freezer.move_to(datetime(2026, 12, 4, 8, tzinfo=UTC))
+    other = "media_player.second"
+    speakers = [{"entity_id": entity, "type": "generic"} for entity in (CAST, other)]
+    for entity in (CAST, other):
+        hass.states.async_set(entity, "idle", {"supported_features": 0})
+    entry = MockConfigEntry(domain="azan", data=LOCATION, options={
+        "speakers": speakers, "maghrib_azan_source": MAGHRIB, "maghrib_dua_source": DUA,
+    })
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    coordinator = entry.runtime_data
+    calls = []
+
+    async def play(player, url, volume):
+        calls.append((player.entity_id, url))
+        return player.entity_id == CAST
+
+    event = Event(coordinator.today["maghrib"], "maghrib", "azan")
+    with (
+        patch("custom_components.azan.coordinator.GenericPlayer.play", play),
+        patch.object(coordinator, "_notify_failure") as failure,
+    ):
+        await coordinator._scheduled(event, 0)
+        await coordinator._scheduled(event, 0)
+    assert sorted(calls) == sorted([(CAST, MAGHRIB), (other, MAGHRIB), (CAST, DUA)])
+    failure.assert_awaited_once()
+    assert failure.await_args.args[:3] == (speakers[1], "maghrib", "azan")
+    assert not coordinator._state["busy"] and not coordinator._state["pending_dua"]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("recover", [False, True])
+@pytest.mark.parametrize("delay", ["speaker", "storage"])
+async def test_reminder_speaker_wait_ends_at_prayer(hass, freezer, recover, delay):
+    freezer.move_to(datetime(2026, 12, 4, 8, tzinfo=UTC))
+    hass.states.async_set(CAST, "idle", {"volume_level": 0.3})
+    entry = MockConfigEntry(domain="azan", data=LOCATION, options={
+        "speakers": [{"entity_id": CAST, "type": "generic"}],
+        "dhuhr_reminder_source": SOURCE, "dhuhr_reminder_minutes": 2,
+        "wait_for_speaker_seconds": 300,
+    })
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    coordinator = entry.runtime_data
+    prayer = coordinator.today["dhuhr"].astimezone(UTC)
+    event = Event(prayer - timedelta(minutes=2), "dhuhr", "reminder")
+    freezer.move_to(event.when + timedelta(seconds=30 if recover else 0))
+
+    save = coordinator._save
+
+    async def delayed_save():
+        await save()
+        if delay == "storage" and coordinator._state["playing"]:
+            freezer.move_to(prayer)
+
+    async def available(seconds):
+        if delay == "speaker":
+            freezer.move_to(prayer)
+        return True
+
+    with (
+        patch("custom_components.azan.player.Player.wait_available", side_effect=available) as wait,
+        patch.object(coordinator, "_save", delayed_save),
+        patch.object(coordinator, "_event") as emit,
+        patch.object(coordinator, "_play_on_speaker") as play,
+    ):
+        if recover:
+            await coordinator._recover()
+        else:
+            await coordinator._scheduled(event, 0)
+        play.assert_not_awaited()
+        emit.assert_not_called()
+        wait.assert_awaited_once_with(90 if recover else 120)
+    assert coordinator._handled(event)
+    assert coordinator._state["playing"] is None
+    assert not coordinator._state["busy"] and not coordinator._state["saved_volumes"]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_unfinished_generic_playback_is_not_success(hass):
+    hass.states.async_set(CAST, "idle")
+
+    async def never_finish(call):
+        hass.states.async_set(CAST, "playing")
+
+    hass.services.async_register("media_player", "play_media", never_finish)
+    player = GenericPlayer(hass, CAST)
+    assert not await player.play(SOURCE, None, timeout=0.1)

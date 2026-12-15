@@ -100,3 +100,9 @@ def test_interrupted_recitation_only_restores_volumes(recovery):
     assert decide(recovery, state, now) == [
         recovery.Action("restore_volumes"), recovery.Action("clear"),
     ]
+
+
+@pytest.mark.parametrize("seconds", [0, 30, 120])
+def test_never_recover_a_reminder_at_or_after_prayer(recovery, seconds):
+    now = AZAN + timedelta(seconds=seconds)
+    assert decide(recovery, {}, now, minutes=2) == [recovery.Action("clear")]

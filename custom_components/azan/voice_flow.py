@@ -300,7 +300,9 @@ class VoiceFlow:
             path = await download_voice(self.hass, voice, folder)
             downloaded[voice.id] = prefix + quote(path.name)
             self._downloaded_names.append(voice.name)
-            self.async_update_progress(index / len(voices))
+            # Older HA releases show the progress task without a percentage.
+            if update_progress := getattr(self, "async_update_progress", None):
+                update_progress(index / len(voices))
         return downloaded
 
     def _save_voices(self, downloaded: dict[str, str]) -> None:

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Improved Echo address checks and added a repeatable speaker test and dashboard card to the configuration menu.
+- Corrected prayer dates across the international date line and skipped-midnight daylight saving transitions. Omit Asr when the sun stays below the horizon.
+- Restored missed reminders in notifications-only mode, with a countdown to prayer time. Expired reminders no longer wait for offline speakers.
+- Skip the follow-up dua on a media player that never reports playback or times out.
+- Kept voice downloads working on Home Assistant versions without percentage progress updates.
+- Added a diagnostics download with aggregate schedule and playback status.
+
 ## 0.4.2
 
 - The setup wizard now pre-selects any speaker that can play media, including Bluetooth speakers exposed through Music Assistant, MPD or Squeezelite.

@@ -399,8 +399,8 @@ class AlexaPlayer(Player):
 class GenericPlayer(Player):
     """Play an original audio recording through the media player domain."""
 
-    async def play(self, url: str, volume: float | None, *, timeout: int = 600) -> bool:
-        """Start media, report whether it started, and wait for it to finish."""
+    async def play(self, url: str, volume: float | None, *, timeout: float = 600) -> bool:
+        """Report success only after observing playback start and finish."""
         if volume is not None and self.supports_volume():
             await self.set_volume(volume)
         # No announce mode: several players (e.g. Sonos) never report "playing" for
@@ -438,6 +438,7 @@ class GenericPlayer(Player):
                 await finished
         except TimeoutError:
             _LOGGER.warning("Timed out waiting for %s to finish Azan audio", self.entity_id)
+            return False
         finally:
             cancel()
-        return started.done()
+        return True

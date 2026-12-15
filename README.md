@@ -70,6 +70,8 @@ Add **Azan** from **Settings → Devices & services → Add integration**. The d
 
 Home Assistant serves the web-folder copies under `/local/azan/` without a login. Private media keeps originals in the configured media directory. Echo still needs public HTTPS access to the converted copies. Recording credits appear in the `voice_attributions` attribute of the **Next prayer** sensor.
 
+After setup, **Configure → Play a speaker test** repeats the chime. Leave **Test volume** empty to use saved levels. A test volume applies only to that preview. If you hear the chime on an Echo, select **I heard the chime on Echo**. **Configure → Device and dashboard card** provides a link to the device and a card using your current entity IDs.
+
 Open **Configure → Re-run setup wizard** to revisit setup, or **Download more voices** to change recordings. **Settings** still gives you per-prayer audio, timing, volume and per-speaker overrides, failure notifications, and Ramadan settings. Use the prayer switches to pause individual azans and their reminders, or **Mute (travel or today)** to pause automatic playback. Test buttons and manual playback actions remain available while muted.
 
 ## Ramadan
@@ -159,7 +161,7 @@ Azan records active playback, pending duas, and original speaker volumes in Home
 
 - Replay an interrupted, enabled azan once if both the scheduled prayer time and the playback start are at most six minutes old. If playback was interrupted during the Ramadan dua, recovery starts with the azan. A normal per-prayer dua can follow the replay.
 - Play a pending dua on its own if it was due at most ten minutes ago or is due within the next five minutes. A future dua waits until its due time.
-- Recover a missed enabled reminder if it was due in the last four minutes and no higher-priority recovery applies.
+- Recover a missed enabled reminder if it was due in the last four minutes, the prayer is still ahead, and no higher-priority recovery applies. Notifications show the remaining minutes. A reminder stops waiting for an offline speaker at prayer time.
 - Restore saved speaker volumes and clear playback state after an interrupted recitation. The recitation will play again at its next scheduled occurrence.
 
 A completed azan stays completed even if its dua was pending. The mute switch also applies to automatic recovery.
@@ -168,12 +170,15 @@ A completed azan stays completed even if its dua was pending. The mute switch al
 
 **Does Azan need the internet to calculate prayer times?** The calculations run locally. Playback needs whatever connectivity your sources and speakers require.
 
-**What happens at extreme latitudes?** High-latitude rules adjust twilight using the length of the night. When a solar event has no calculation and there is no sunrise or sunset from which to adjust it, its timestamp is unknown and no audio is scheduled for it.
+**What happens at extreme latitudes?** High-latitude rules adjust twilight using the length of the night. When a solar event has no calculation and there is no sunrise or sunset from which to adjust it, its timestamp is unknown and no audio is scheduled for it. During polar night, Asr has no shadow-based time if the sun stays below the horizon.
 
 **How do I use the same recording for several prayers?** Enter the same source for those prayers. Echo preparation converts identical sources with the same lead-in once per setup.
 
 ## Troubleshooting
 
+For a support request, open **Settings → Devices & services → Azan** and choose **Download diagnostics** from the entry menu. The Azan summary reports missing prayer times, schedule and speaker counts, mute status and playback settings. It omits coordinates, exact prayer times, names, entity IDs, paths and recording URLs. Home Assistant adds system and integration details. Review the file before sharing it.
+
+- **The azan plays but the dua is missing.** On a standard media player, Azan waits for the speaker to report playback starting and ending. If either check times out, Azan skips the follow-up dua on that speaker. Check its state history and the Home Assistant logs.
 - **Times differ from the local timetable by a minute.** Verify the time zone and calculation method, then use the per-prayer offsets to match your timetable.
 - **Alexa says “Sorry, I’m having trouble accessing…”** Open the generated HTTPS clip URL from outside your home network. Check the certificate, authentication settings, and that the response is the MP3 file. Check Home Assistant logs for conversion errors.
 - **Nothing plays.** Check the mute and prayer switches, confirm the clip has a source, and press the test button. Check whether the speaker is unavailable and review the offline notification or the Home Assistant logs.

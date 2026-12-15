@@ -61,7 +61,8 @@ def decide(
             missed = [
                 (reminder_time(times[p], minutes).timestamp(), p)
                 for p in PRAYERS
-                if p in times and enabled.get(p, False) and reminders.get(p, False)
+                if p in times and current < times[p].timestamp()
+                and enabled.get(p, False) and reminders.get(p, False)
                 and (minutes := reminder_minutes.get(p, DEFAULT_REMINDER_MINUTES)) > 0
                 and 0 <= current - reminder_time(times[p], minutes).timestamp() <= 240
             ]
