@@ -37,10 +37,12 @@ from .const import (
     DOMAIN,
     EVENT_AZAN,
     EVENT_SPEAKER_UNAVAILABLE,
+    JUMUAH_SOURCE_KEYS,
     RAMADAN_SOURCE_KEYS,
     RECOVERY_DELAY_SECONDS,
     ClipKind,
     Speaker,
+    recording_source,
     source_key,
 )
 from .player import (
@@ -56,11 +58,19 @@ from .player import (
 from .prayer_times import PRAYERS, Method, compute_times, next_prayer
 from .recitations import Recitation, RecitationEvent, build_recitation_events, from_options
 from .repairs import AzanRepairs
-from .schedule import DEFAULT_REMINDER_MINUTES, Event, PrayerSettings, build_events, due_events
+from .schedule import (
+    DEFAULT_REMINDER_MINUTES,
+    Event,
+    PrayerSettings,
+    build_events,
+    due_events,
+    is_jumuah,
+)
 
 _LOGGER = logging.getLogger(__name__)
-_REMINDER_KINDS = ("reminder", "suhoor")
-_EVENT_PRIORITY = ("azan", "suhoor", "reminder", "recitation")
+_PRAYER_REMINDER_KINDS = ("reminder", "jumuah_reminder")
+_REMINDER_KINDS = (*_PRAYER_REMINDER_KINDS, "suhoor")
+_EVENT_PRIORITY = ("azan", "suhoor", "jumuah_reminder", "reminder", "recitation")
 _RECITATION_TIMEOUT = 4 * 60 * 60
 
 
@@ -162,7 +172,7 @@ class AzanCoordinator:
             sources = prayer_echo_sources(self.options)
             sources.update({
                 key: (source, self._lead_in(kind))
-                for (_, kind), key in RAMADAN_SOURCE_KEYS.items()
+                for (_, kind), key in {**RAMADAN_SOURCE_KEYS, **JUMUAH_SOURCE_KEYS}.items()
                 if (source := self.options.get(key))
             })
             if (pending := self._state["pending_dua"]) and pending.get("dua"):
@@ -302,6 +312,9 @@ class AzanCoordinator:
             }
             for prayer in PRAYERS
         }
+        timing["dhuhr"]["jumuah_reminder_minutes"] = int(
+            self.options.get("jumuah_reminder_minutes", 0),
+        )
         if self.ramadan_enabled and self.options.get(source_key("fajr", "suhoor")):
             timing["fajr"]["suhoor_reminder_minutes"] = int(self.options.get(
                 "ramadan_suhoor_reminder_minutes", 0,
@@ -422,8 +435,14 @@ class AzanCoordinator:
         if isinstance(subject, Recitation):
             return self.recitations_enabled[subject.id]
         return kind == "dua" or (
-            self.enabled[subject] and (kind != "reminder" or self.reminders[subject])
+            self.enabled[subject] and (kind not in _PRAYER_REMINDER_KINDS or self.reminders[subject])
         )
+
+    def _event_source(self, event: Event) -> str | None:
+        kind: ClipKind = event.kind
+        if kind == "azan" and is_jumuah(event.prayer, event.when.astimezone(self.tz)):
+            kind = "jumuah_azan"
+        return recording_source(self.options, event.prayer, kind)
 
     @callback
     def _interrupt_recitation(self) -> bool:
@@ -474,11 +493,11 @@ class AzanCoordinator:
             return
 
         deadline = None
-        if event.kind == "reminder":
-            lead = self._timing[event.prayer]["reminder_minutes"]
+        if event.kind in _PRAYER_REMINDER_KINDS:
+            lead = self._timing[event.prayer][f"{event.kind}_minutes"]
             deadline = event.when.astimezone(UTC) + timedelta(minutes=lead)
-        source = self.options.get(source_key(event.prayer, event.kind))
-        notification = self.notifications_only and event.kind in {"azan", "reminder"}
+        source = self._event_source(event)
+        notification = self.notifications_only and event.kind in {"azan", *_PRAYER_REMINDER_KINDS}
         enabled = (
             bool(source or notification) and self._enabled(event.prayer, event.kind)
             and (deadline is None or dt_util.utcnow() < deadline)
@@ -519,17 +538,21 @@ class AzanCoordinator:
             self.hass, self.hass.config.language, "common", {DOMAIN},
         )
         prefix = f"component.{DOMAIN}.common."
-        prayer = translations.get(f"{prefix}{event.prayer}", event.prayer.title())
+        reminder = event.kind in _PRAYER_REMINDER_KINDS
+        if event.kind == "jumuah_reminder":
+            prayer = translations.get(f"{prefix}jumuah", "Jumu'ah")
+        else:
+            prayer = translations.get(f"{prefix}{event.prayer}", event.prayer.title())
         minutes = 0
         if deadline is not None:
             minutes = ceil((deadline - dt_util.utcnow()).total_seconds() / 60)
             if minutes <= 0:
                 return
-        fallback = "{prayer} is in {minutes} minutes." if event.kind == "reminder" else "It is time for {prayer}."
+        fallback = "{prayer} is in {minutes} minutes." if reminder else "It is time for {prayer}."
         self._event(event.prayer, event.kind, "start")
         persistent_notification.async_create(
             self.hass,
-            translations.get(f"{prefix}notification_{event.kind}", fallback).format(
+            translations.get(f"{prefix}notification_{'reminder' if reminder else event.kind}", fallback).format(
                 prayer=prayer, minutes=minutes,
             ),
             title=self.entry.title,
@@ -568,7 +591,7 @@ class AzanCoordinator:
             if isinstance(subject, Recitation):
                 _LOGGER.debug("Skipping recitation %s while playback is busy", subject.id)
                 return
-            if not self.options.get(source_key(subject, kind)) or not self._interrupt_recitation():
+            if not recording_source(self.options, subject, kind) or not self._interrupt_recitation():
                 return
         async with (self._lock if isinstance(subject, Recitation) else self._prayer_slot()):
             if self._running and not self._stopping and generation == self._generation:
@@ -745,7 +768,7 @@ class AzanCoordinator:
             if not self._enabled(subject, kind, automatic=automatic):
                 return
             recording = subject.source if isinstance(subject, Recitation) else (
-                source or self.options.get(source_key(subject, kind))
+                source or recording_source(self.options, subject, kind)
             )
             if not recording or not speakers:
                 return
@@ -896,9 +919,13 @@ class AzanCoordinator:
                 age = (now - event.when.astimezone(UTC)).total_seconds()
                 if event.kind == "azan" and 0 <= age <= 360:
                     times[event.prayer] = event.when
-                elif event.kind == "reminder" and 0 <= age <= 240 and not self._handled(event):
+                elif (
+                    event.kind in _PRAYER_REMINDER_KINDS and 0 <= age <= 240
+                    and not self._handled(event)
+                ):
                     reminder_events[event.prayer] = event
                     reminders[event.prayer] = True
+                    minutes[event.prayer] = timing[event.prayer][f"{event.kind}_minutes"]
                     times[event.prayer] = day_times[event.prayer]
         playing = self._state["playing"] or {}
         state = self._state
@@ -925,20 +952,22 @@ class AzanCoordinator:
             dua = action.dua
             if playing.get("kind") == "ramadan_dua":
                 dua = self.options.get(source_key(prayer, "dua"))
-            await self._launch(prayer, "azan", self.speakers, generation, dua=dua,
-                               automatic=True, replay=True)
+            await self._launch(prayer, "azan", self.speakers, generation,
+                               source=self._event_source(event), dua=dua, automatic=True, replay=True)
         elif action.kind == "play_dua":
             await self._launch(prayer, "dua", self.speakers, generation,
                                source=action.dua, automatic=True, delay=action.delay_seconds)
         elif action.kind == "play_reminder":
             deadline = times[prayer].astimezone(UTC)
-            if not self._enabled(prayer, "reminder") or dt_util.utcnow() >= deadline:
+            missed = reminder_events[prayer]
+            if not self._enabled(prayer, missed.kind) or dt_util.utcnow() >= deadline:
                 return
             if self.notifications_only:
-                await self._prayer_notification(reminder_events[prayer], deadline)
+                await self._prayer_notification(missed, deadline)
             else:
                 await self._launch(
-                    prayer, "reminder", self.speakers, generation, automatic=True, deadline=deadline,
+                    prayer, missed.kind, self.speakers, generation,
+                    source=self._event_source(missed), automatic=True, deadline=deadline,
                 )
 
     async def async_stop(self) -> None:

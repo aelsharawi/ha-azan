@@ -17,6 +17,8 @@ from homeassistant.helpers.selector import (
     BooleanSelector,
     EntitySelector,
     EntitySelectorConfig,
+    SelectSelector,
+    SelectSelectorConfig,
     TextSelector,
     TimeSelector,
 )
@@ -28,8 +30,10 @@ from .const import (
     DEFAULT_VOLUME,
     DEFAULT_WAIT_SECONDS,
     DOMAIN,
+    JUMUAH_SOURCE_KEYS,
     PRAYER_CLIP_KINDS,
     RAMADAN_SOURCE_KEYS,
+    recording_source,
     source_key,
 )
 from .hijri import MAX_ADJUSTMENT
@@ -37,7 +41,13 @@ from .player import valid_external_url, valid_source
 from .prayer_times import PRAYERS, TIME_KEYS
 from .recitations import PRESETS, Recitation, from_options, to_options
 from .schedule import DEFAULT_REMINDER_MINUTES
-from .setup_support import SPEAKER_TYPES, speaker_type
+from .setup_support import (
+    CHIME_SOURCE,
+    SPEAKER_TYPES,
+    ensure_chime,
+    scan_recordings,
+    speaker_type,
+)
 from .voice_flow import select as _select
 from .voices import load_catalog
 from .wizard import SetupWizard
@@ -81,7 +91,8 @@ class AzanOptionsFlow(SetupWizard, config_entries.OptionsFlow):
         )}
         return self.async_show_menu(
             step_id="init", menu_options=[
-                "speaker_test", "dashboard", "settings", "recitations", "rerun_wizard", "more_voices",
+                "speaker_test", "dashboard", "settings", "jumuah", "recitations",
+                "rerun_wizard", "more_voices",
             ],
         )
 
@@ -143,6 +154,47 @@ class AzanOptionsFlow(SetupWizard, config_entries.OptionsFlow):
     async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Start the existing settings flow with the prayer recordings."""
         return await self.async_step_audio()
+
+    async def async_step_jumuah(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Choose the Friday azan and an earlier reminder for Jumu'ah."""
+        keys = JUMUAH_SOURCE_KEYS.values()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            provided = {key: str(user_input.get(key) or "").strip() for key in keys}
+            errors = {key: "invalid_source" for key, value in provided.items()
+                      if value and not valid_source(value)}
+            options = {
+                **self._options, **provided,
+                "jumuah_reminder_minutes": int(user_input["jumuah_reminder_minutes"]),
+            }
+            if (
+                not errors and options["jumuah_reminder_minutes"] and options.get("speakers")
+                and not recording_source(options, "dhuhr", "jumuah_reminder")
+            ):
+                try:
+                    await ensure_chime(self.hass)
+                    options["jumuah_reminder_source"] = CHIME_SOURCE
+                except OSError:
+                    errors["base"] = "chime_write_failed"
+            if not errors:
+                return self.async_create_entry(title="", data=options)
+        recordings = SelectSelector(SelectSelectorConfig(
+            options=[{"value": source, "label": label}
+                     for source, label in (await scan_recordings(self.hass)).items()],
+            custom_value=True, mode="dropdown",
+        ))
+        schema = vol.Schema({
+            vol.Optional("jumuah_azan_source"): recordings,
+            vol.Required("jumuah_reminder_minutes", default=0): _number(0, 180),
+            vol.Optional("jumuah_reminder_source"): recordings,
+        })
+        return self.async_show_form(
+            step_id="jumuah",
+            data_schema=self.add_suggested_values_to_schema(
+                schema, self._options if user_input is None else user_input,
+            ),
+            errors=errors,
+        )
 
     async def async_step_recitations(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Choose how to change the recitation schedule."""

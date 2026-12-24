@@ -86,7 +86,8 @@ async def test_options_detect_alexa(hass):
     form = await options.async_init(entry.entry_id)
     assert form["type"] == FlowResultType.MENU
     assert form["menu_options"] == [
-        "speaker_test", "dashboard", "settings", "recitations", "rerun_wizard", "more_voices",
+        "speaker_test", "dashboard", "settings", "jumuah", "recitations",
+        "rerun_wizard", "more_voices",
     ]
     form = await options.async_configure(form["flow_id"], {"next_step_id": "settings"})
     assert form["step_id"] == "audio"

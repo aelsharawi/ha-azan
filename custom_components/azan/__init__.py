@@ -12,7 +12,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 
-from .const import CLIP_KINDS, DOMAIN
+from .const import CLIP_KINDS, DOMAIN, JUMUAH_CLIP_KINDS
 from .coordinator import AzanConfigEntry, AzanCoordinator
 from .prayer_times import PRAYERS
 from .recitations import Recitation
@@ -50,6 +50,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
             raise ServiceValidationError("Ramadan duas require Fajr or Maghrib")
         if kind == "suhoor" and prayer != "fajr":
             raise ServiceValidationError("The suhoor reminder requires Fajr")
+        if kind in JUMUAH_CLIP_KINDS and prayer != "dhuhr":
+            raise ServiceValidationError("Jumu'ah recordings require Dhuhr")
         targets = set(call.data["target"]) if "target" in call.data else None
         coordinators = [
             coordinator for coordinator in runtime.entries.values()

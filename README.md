@@ -7,6 +7,7 @@ Azan plays the Islamic call to prayer on Amazon Echo and Home Assistant media pl
 - Five daily prayer times, sunrise, and a next-prayer timestamp with `next_prayer` and `next_time` attributes.
 - A Hijri date sensor and Ramadan binary sensor based on the Umm al-Qura calendar, with a local moon-sighting adjustment.
 - Suhoor and iftar duas before the Fajr and Maghrib azans in Ramadan, plus an optional suhoor wake-up reminder.
+- A separate azan for Friday Dhuhr (Jumu'ah) and an extra, earlier Friday reminder.
 - Quran and adhkar schedules with fixed times, weekly repeats, prayer-relative offsets, and five presets.
 - 23 calculation method choices including custom angles, Shafi or Hanafi Asr, high-latitude adjustments, and per-prayer minute offsets.
 - Guided setup with detected speakers, licensed recordings, and a dedicated Fajr azan.
@@ -74,6 +75,16 @@ After setup, **Configure → Play a speaker test** repeats the chime. Leave **Te
 
 Open **Configure → Re-run setup wizard** to revisit setup, or **Download more voices** to change recordings. **Settings** still gives you per-prayer audio, timing, volume and per-speaker overrides, failure notifications, and Ramadan settings. Use the prayer switches to pause individual azans and their reminders, or **Mute (travel or today)** to pause automatic playback. Test buttons and manual playback actions remain available while muted.
 
+## Jumu'ah
+
+Open **Configure → Jumu'ah (Friday) azan and reminder**:
+
+- **Friday azan** replaces the Dhuhr azan on Fridays. Leave it blank to keep the regular one.
+- **Jumu'ah reminder lead time** adds a reminder on Fridays, for example 30 minutes before. It plays in addition to the regular Dhuhr reminder. Zero turns it off. If both have the same lead time, only the Jumu'ah reminder plays.
+- **Jumu'ah reminder** is the recording for that reminder. If it is blank, Azan uses the Dhuhr reminder, or a chime if there is none.
+
+Volume, offset, and the dua follow the Dhuhr settings. The Dhuhr azan and reminder switches also control the Friday azan and reminder.
+
 ## Ramadan
 
 - During Ramadan, Azan plays the configured suhoor dua immediately before the scheduled Fajr azan and the iftar dua immediately before the scheduled Maghrib azan. The usual per-prayer dua follows the azan. The clips use the same speakers and volume settings.
@@ -110,7 +121,7 @@ Azan automatically splits long Echo recordings into clips. Echo can take several
 
 ## Actions and events
 
-Use `azan.play` with a `prayer` of `fajr`, `dhuhr`, `asr`, `maghrib`, or `isha` and a `kind` of `azan`, `reminder`, `dua`, `ramadan_dua`, or `suhoor`. Use `ramadan_dua` with `fajr` for the suhoor dua or `maghrib` for the iftar dua. Use `suhoor` with `fajr` for the wake-up reminder. You can test these recordings year-round, even while muted.
+Use `azan.play` with a `prayer` of `fajr`, `dhuhr`, `asr`, `maghrib`, or `isha` and a `kind` of `azan`, `reminder`, `dua`, `ramadan_dua`, `suhoor`, `jumuah_azan`, or `jumuah_reminder`. Use the `jumuah_` kinds with `dhuhr`. Use `ramadan_dua` with `fajr` for the suhoor dua or `maghrib` for the iftar dua. Use `suhoor` with `fajr` for the wake-up reminder. You can test these recordings year-round, even while muted.
 
 Use `azan.play_recitation` with a `recitation_id` or a unique `name`. For either play action, omit the optional `target` field to use all configured speakers. Use `azan.stop` to cancel playback and pending clips. Speakers that support media stop receive a stop request. Scheduled azans wait for current prayer playback to finish. Reminders and manual requests skip while prayer playback is busy. Azans, duas, and reminders can take over from a recitation.
 
@@ -123,7 +134,7 @@ data:
     - media_player.living_room
 ```
 
-The `azan_event` event carries `kind`, `phase` (`start` or `end`), and `entry_id`. Prayer events (`azan`, `reminder`, `dua`, `ramadan_dua`, and `suhoor`) include `prayer`. Events with `kind: recitation` include `recitation_id` and `name`, and their end event has `interrupted: true` if playback was cut short. If a speaker stays offline past the configured wait, `azan_speaker_unavailable` includes the same recording identifiers and a `speaker` field.
+The `azan_event` event carries `kind`, `phase` (`start` or `end`), and `entry_id`. Prayer events (`azan`, `reminder`, `dua`, `ramadan_dua`, `suhoor`, and `jumuah_reminder`) include `prayer`. The automatic Friday azan has `kind: azan`. Events with `kind: recitation` include `recitation_id` and `name`, and their end event has `interrupted: true` if playback was cut short. If a speaker stays offline past the configured wait, `azan_speaker_unavailable` includes the same recording identifiers and a `speaker` field.
 
 Replace the example entities and phone action below with your own. This automation pauses a TV, dims the living room lights, and sends a push notification when an azan starts.
 

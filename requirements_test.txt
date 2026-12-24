@@ -2,3 +2,5 @@ pytest
 pytest-asyncio
 pytest-homeassistant-custom-component
 hijridate==2.6.0
+# Home Assistant's pin. Version 10 removed an attribute that the test plugin patches.
+habluetooth==7.1.2
