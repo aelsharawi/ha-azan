@@ -660,6 +660,9 @@
       "test_dhuhr": {
         "name": "Test Dhuhr azan"
       },
+      "test_jumuah": {
+        "name": "Test Friday azan"
+      },
       "test_asr": {
         "name": "Test Asr azan"
       },

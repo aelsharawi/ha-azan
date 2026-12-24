@@ -21,6 +21,7 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     async_add_entities([
         *(PrayerButton(coordinator, prayer) for prayer in PRAYERS),
+        FridayTestButton(coordinator),
         PrayerButton(coordinator),
         SpeakerTestButton(coordinator),
         *(RecitationButton(coordinator, item) for item in coordinator.recitations.values()),
@@ -45,6 +46,22 @@ class PrayerButton(ButtonEntity):
             await self.coordinator.async_play(self.prayer, "azan")
         else:
             await self.coordinator.async_stop()
+
+
+class FridayTestButton(ButtonEntity):
+    """Play the azan that Friday Dhuhr will use, on any day."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "test_jumuah"
+
+    def __init__(self, coordinator: AzanCoordinator) -> None:
+        self.coordinator = coordinator
+        self._attr_device_info = coordinator.device_info
+        self._attr_unique_id = f"{coordinator.entry.entry_id}_{self._attr_translation_key}"
+
+    async def async_press(self) -> None:
+        """Play the Friday recording, or the Dhuhr one if none is chosen."""
+        await self.coordinator.async_play("dhuhr", "jumuah_azan")
 
 
 class RecitationButton(ButtonEntity):
