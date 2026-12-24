@@ -72,3 +72,31 @@ def test_fall_back_cutoff_uses_instant_not_wall_clock(schedule):
     assert (reminder.when.hour, reminder.when.minute, reminder.when.fold) == (1, 55, 0)
     assert azan.when.timestamp() - reminder.when.timestamp() == 900
     assert schedule.due_events(events, prayer) == [azan]
+
+
+@pytest.mark.parametrize(
+    ("day", "jumuah", "regular", "enabled", "expected"),
+    [
+        (4, 30, 15, True, [(30, "jumuah_reminder"), (15, "reminder")]),
+        (4, 15, 15, True, [(15, "jumuah_reminder")]),
+        (4, 30, 0, True, [(30, "jumuah_reminder")]),
+        (4, 0, 15, True, [(15, "reminder")]),
+        (4, 30, 15, False, []),
+        (5, 30, 15, True, [(15, "reminder")]),
+        (5, 15, 15, True, [(15, "reminder")]),
+    ],
+)
+def test_friday_reminder(schedule, day, jumuah, regular, enabled, expected):
+    """Add the earlier reminder to Friday Dhuhr only."""
+    dhuhr = datetime(2026, 12, day, 11, 45, tzinfo=ZoneInfo("Africa/Cairo"))
+    settings = {
+        "reminder_minutes": regular, "jumuah_reminder_minutes": jumuah, "reminder_enabled": enabled,
+    }
+    asr = dhuhr + timedelta(hours=3)
+    events = schedule.build_events({"dhuhr": dhuhr, "asr": asr}, {
+        "dhuhr": settings, "asr": {**settings, "reminder_minutes": 0},
+    })
+    assert events == [
+        *(schedule.Event(dhuhr - timedelta(minutes=lead), "dhuhr", kind) for lead, kind in expected),
+        schedule.Event(dhuhr, "dhuhr", "azan"), schedule.Event(asr, "asr", "azan"),
+    ]

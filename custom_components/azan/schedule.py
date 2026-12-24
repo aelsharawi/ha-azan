@@ -9,6 +9,7 @@ from typing import Literal, Protocol, TypedDict
 from .prayer_times import PRAYERS
 
 DEFAULT_REMINDER_MINUTES = 15
+FRIDAY = 4
 
 
 class PrayerSettings(TypedDict, total=False):
@@ -19,6 +20,7 @@ class PrayerSettings(TypedDict, total=False):
     reminder_minutes: int
     is_ramadan: bool
     suhoor_reminder_minutes: int
+    jumuah_reminder_minutes: int
 
 
 @dataclass(frozen=True)
@@ -27,7 +29,7 @@ class Event:
 
     when: datetime
     prayer: str
-    kind: Literal["reminder", "azan", "suhoor"]
+    kind: Literal["reminder", "azan", "suhoor", "jumuah_reminder"]
 
 
 class _Occurrence(Protocol):
@@ -38,6 +40,11 @@ class _Occurrence(Protocol):
 def reminder_time(when: datetime, minutes: int) -> datetime:
     """Subtract elapsed minutes across time zone transitions."""
     return (when.astimezone(UTC) - timedelta(minutes=minutes)).astimezone(when.tzinfo)
+
+
+def is_jumuah(prayer: str, when: datetime) -> bool:
+    """Return whether this is the Dhuhr of a Friday at the prayer location."""
+    return prayer == "dhuhr" and when.weekday() == FRIDAY
 
 
 def build_events(
@@ -56,7 +63,12 @@ def build_events(
         if prayer == "fajr" and options.get("is_ramadan") and suhoor_minutes > 0:
             events.append(Event(reminder_time(when, suhoor_minutes), prayer, "suhoor"))
         minutes = options.get("reminder_minutes", DEFAULT_REMINDER_MINUTES)
-        if minutes > 0 and options.get("reminder_enabled", True):
+        reminder_enabled = options.get("reminder_enabled", True)
+        jumuah_minutes = options.get("jumuah_reminder_minutes", 0) if is_jumuah(prayer, when) else 0
+        if jumuah_minutes > 0 and reminder_enabled:
+            events.append(Event(reminder_time(when, jumuah_minutes), prayer, "jumuah_reminder"))
+        # The Friday reminder replaces a regular one due at the same moment.
+        if minutes > 0 and minutes != jumuah_minutes and reminder_enabled:
             events.append(Event(reminder_time(when, minutes), prayer, "reminder"))
         events.append(Event(when, prayer, "azan"))
     return sorted(events, key=lambda event: event.when.timestamp())

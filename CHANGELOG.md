@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- Added **Configure → Jumu'ah (Friday) azan and reminder**: choose a separate azan for Friday Dhuhr and an extra, earlier reminder, for example 30 minutes before. The regular Dhuhr reminder still plays. Both are off until you set them.
+
 ## 0.4.3
 
 - Improved Echo address checks and added a repeatable speaker test and dashboard card to the configuration menu.

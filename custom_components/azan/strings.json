@@ -190,11 +190,26 @@
         "title": "Azan configuration",
         "menu_options": {
           "settings": "Settings",
+          "jumuah": "Jumu'ah (Friday) azan and reminder",
           "recitations": "Quran and adhkar schedule",
           "rerun_wizard": "Re-run setup wizard",
           "more_voices": "Download more voices",
           "speaker_test": "Play a speaker test",
           "dashboard": "Device and dashboard card"
+        }
+      },
+      "jumuah": {
+        "title": "Jumu'ah",
+        "description": "On Fridays, Azan can play a different Dhuhr azan and an earlier reminder. The regular Dhuhr reminder still plays at its own time. Choose a recording from the list, or type an HTTP(S) URL or a path under your Home Assistant www folder.",
+        "data": {
+          "jumuah_azan_source": "Friday azan",
+          "jumuah_reminder_minutes": "Jumu'ah reminder lead time (minutes)",
+          "jumuah_reminder_source": "Jumu'ah reminder"
+        },
+        "data_description": {
+          "jumuah_azan_source": "Leave blank to use the regular Dhuhr azan.",
+          "jumuah_reminder_minutes": "For example, 30 for a reminder half an hour before. Zero turns it off.",
+          "jumuah_reminder_source": "Leave blank to use the Dhuhr reminder, or a chime if there is none."
         }
       },
       "recitations": {
@@ -669,11 +684,11 @@
       "fields": {
         "prayer": {
           "name": "Prayer",
-          "description": "The prayer whose recording to play. Choose Fajr or Maghrib for a Ramadan dua. Choose Fajr for the suhoor wake-up."
+          "description": "The prayer whose recording to play. Choose Fajr or Maghrib for a Ramadan dua. Choose Fajr for the suhoor wake-up. Choose Dhuhr for a Jumu'ah recording."
         },
         "kind": {
           "name": "Recording",
-          "description": "Choose an azan, reminder, dua, Ramadan dua, or suhoor wake-up recording."
+          "description": "Choose an azan, reminder, dua, Ramadan dua, suhoor wake-up, or Jumu'ah recording."
         },
         "target": {
           "name": "Speakers",
@@ -711,7 +726,9 @@
         "reminder": "Reminder",
         "dua": "Dua",
         "ramadan_dua": "Ramadan dua",
-        "suhoor": "Suhoor wake-up"
+        "suhoor": "Suhoor wake-up",
+        "jumuah_azan": "Jumu'ah azan",
+        "jumuah_reminder": "Jumu'ah reminder"
       }
     },
     "recitation_preset": {
@@ -840,6 +857,7 @@
     "asr": "Asr",
     "maghrib": "Maghrib",
     "isha": "Isha",
+    "jumuah": "Jumu'ah",
     "notification_azan": "It is time for {prayer}.",
     "notification_reminder": "{prayer} is in {minutes} minutes."
   },
