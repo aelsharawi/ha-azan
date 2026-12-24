@@ -83,6 +83,8 @@ Open **Configure → Jumu'ah (Friday) azan and reminder**:
 - **Jumu'ah reminder lead time** adds a reminder on Fridays, for example 30 minutes before. It plays in addition to the regular Dhuhr reminder. Zero turns it off. If both have the same lead time, only the Jumu'ah reminder plays.
 - **Jumu'ah reminder** is the recording for that reminder. If it is blank, Azan uses the Dhuhr reminder, or a chime if there is none.
 
+Press **Test Friday azan** on the Azan device page to hear the Friday recording on any day.
+
 Volume, offset, and the dua follow the Dhuhr settings. The Dhuhr azan and reminder switches also control the Friday azan and reminder.
 
 ## Ramadan

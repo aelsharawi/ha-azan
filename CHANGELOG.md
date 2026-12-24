@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- Added a **Test Friday azan** button that plays your Friday recording on any day. Without a Friday recording, it plays the Dhuhr azan, as Friday would.
+
 ## 0.5.0
 
 - Added **Configure → Jumu'ah (Friday) azan and reminder**: choose a separate azan for Friday Dhuhr and an extra, earlier reminder, for example 30 minutes before. The regular Dhuhr reminder still plays. Both are off until you set them.

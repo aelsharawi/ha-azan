@@ -11,6 +11,7 @@ pytest.importorskip("pytest_homeassistant_custom_component")
 
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 from test_init import CAST, LOCATION, _record_media
 
@@ -119,6 +120,18 @@ async def test_play_action(hass, freezer):
         await hass.services.async_call(
             "azan", "play", {"prayer": "asr", "kind": "jumuah_azan"}, blocking=True,
         )
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(("friday", "expected"), [(FRIDAY, FRIDAY), ("", DHUHR)])
+async def test_friday_button(hass, freezer, friday, expected):
+    freezer.move_to(datetime(2026, 12, 5, 8, tzinfo=UTC))
+    calls = _record_media(hass)
+    entry = await _setup(hass, OPTIONS | {"jumuah_azan_source": friday})
+    button = er.async_get(hass).async_get_entity_id("button", "azan", f"{entry.entry_id}_test_jumuah")
+    assert hass.states.get(button).attributes["friendly_name"].endswith("Test Friday azan")
+    await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    assert calls == [expected]
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
