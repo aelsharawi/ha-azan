@@ -53,7 +53,8 @@ def decide(
         due = _timestamp(pending.get("due"))
         prayer = pending.get("prayer")
         if (
-            prayer in PRAYERS and pending.get("dua") and due is not None
+            prayer in PRAYERS and enabled.get(prayer, False)
+            and pending.get("dua") and due is not None
             and -600 <= due - current <= 300
         ):
             actions.append(Action("play_dua", prayer, pending["dua"], max(0, due - current)))

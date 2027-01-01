@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2
+
+- After a restart, a pending dua no longer plays for a disabled prayer. Speaker volumes are still restored.
+
 ## 0.5.1
 
 - Added a **Test Friday azan** button that plays your Friday recording on any day. Without a Friday recording, it plays the Dhuhr azan, as Friday would.
