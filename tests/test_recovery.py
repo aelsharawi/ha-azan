@@ -106,3 +106,16 @@ def test_interrupted_recitation_only_restores_volumes(recovery):
 def test_never_recover_a_reminder_at_or_after_prayer(recovery, seconds):
     now = AZAN + timedelta(seconds=seconds)
     assert decide(recovery, {}, now, minutes=2) == [recovery.Action("clear")]
+
+
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_disabled_prayer_does_not_resume_pending_dua(recovery, interrupted):
+    state = {
+        "busy": True,
+        "pending_dua": {"prayer": "dhuhr", "dua": "dua.mp3", "due": AZAN.isoformat()},
+    }
+    if interrupted:
+        state["playing"] = {"kind": "azan", "prayer": "dhuhr", "started": AZAN.isoformat()}
+    assert decide(recovery, state, AZAN, enabled=False) == [
+        recovery.Action("restore_volumes"), recovery.Action("clear"),
+    ]
